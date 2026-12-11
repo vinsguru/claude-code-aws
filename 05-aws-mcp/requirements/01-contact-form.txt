@@ -1,0 +1,1 @@
+I want to host a static landing page on AWS with a "Contact Us" form (name, email, message). Each submission must be saved, and I should get an email for each submission. I expect a few submissions a day.

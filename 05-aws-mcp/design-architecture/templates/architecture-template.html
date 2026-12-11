@@ -1,0 +1,629 @@
+<!--
+  design-architecture output template.
+  Copy this file, then replace every [[PLACEHOLDER]] with real content for the app being designed.
+  Do not change the CSS or the mermaid/zoom-pan script block — that chrome is shared across every
+  output of this skill. Only the marked sections below vary per app.
+-->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[[APP NAME]] AWS Architecture</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --bg:#f5f6f8;
+  --surface:#ffffff;
+  --surface-2:#eef0f4;
+  --border:#dbe0e7;
+  --text:#1a2130;
+  --text-muted:#5c6572;
+  --accent:#2f5fd6;
+  --accent-soft:#e8edfc;
+  --accent-2:#c97a2b;
+  --accent-2-soft:#f8ead9;
+  --accent-3:#2f8f6b;
+  --accent-3-soft:#e2f2ea;
+  --accent-4:#7a4fc2;
+  --accent-4-soft:#efe6fa;
+  --mono-bg:#eef0f4;
+  --shadow: 0 1px 2px rgba(20,24,32,0.06), 0 8px 24px rgba(20,24,32,0.04);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#12151b;
+    --surface:#1a1f28;
+    --surface-2:#20262f;
+    --border:#2c333e;
+    --text:#e7eaf0;
+    --text-muted:#9aa4b2;
+    --accent:#6f93ff;
+    --accent-soft:#232b41;
+    --accent-2:#e3a15a;
+    --accent-2-soft:#332a1e;
+    --accent-3:#5fc79a;
+    --accent-3-soft:#1c2e28;
+    --accent-4:#a883e8;
+    --accent-4-soft:#2a2338;
+    --mono-bg:#20262f;
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.25);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#12151b;
+  --surface:#1a1f28;
+  --surface-2:#20262f;
+  --border:#2c333e;
+  --text:#e7eaf0;
+  --text-muted:#9aa4b2;
+  --accent:#6f93ff;
+  --accent-soft:#232b41;
+  --accent-2:#e3a15a;
+  --accent-2-soft:#332a1e;
+  --accent-3:#5fc79a;
+  --accent-3-soft:#1c2e28;
+  --accent-4:#a883e8;
+  --accent-4-soft:#2a2338;
+  --mono-bg:#20262f;
+  --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.25);
+}
+
+*{box-sizing:border-box;}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  line-height:1.5;
+}
+.page{
+  max-width:1360px;
+  margin:0 auto;
+  padding:48px 24px 72px;
+  display:flex;
+  flex-direction:column;
+  gap:36px;
+}
+code, .mono{
+  font-family:'IBM Plex Mono', ui-monospace, Menlo, monospace;
+}
+
+header{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  border-bottom:1px solid var(--border);
+  padding-bottom:28px;
+}
+.eyebrow{
+  font-family:'IBM Plex Mono', monospace;
+  font-size:12px;
+  letter-spacing:0.08em;
+  text-transform:uppercase;
+  color:var(--accent);
+}
+h1{
+  font-size:30px;
+  font-weight:700;
+  margin:0;
+  text-wrap:balance;
+  letter-spacing:-0.01em;
+}
+.subtitle{
+  color:var(--text-muted);
+  font-size:15px;
+  max-width:62ch;
+}
+.stack-line{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  margin-top:4px;
+}
+.stack-line span{
+  font-family:'IBM Plex Mono', monospace;
+  font-size:12px;
+  background:var(--surface-2);
+  border:1px solid var(--border);
+  color:var(--text-muted);
+  padding:3px 9px;
+  border-radius:5px;
+}
+
+section h2{
+  font-size:13px;
+  font-weight:600;
+  text-transform:uppercase;
+  letter-spacing:0.07em;
+  color:var(--text-muted);
+  margin:0 0 14px 0;
+}
+
+.diagram-panel{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:12px;
+  box-shadow:var(--shadow);
+  padding:0;
+  position:relative;
+  height:min(72vh, 720px);
+  overflow:hidden;
+}
+.diagram-panel pre.mermaid{
+  margin:0;
+}
+.diagram-panel svg{
+  position:absolute;
+  top:0;
+  left:0;
+  transform-origin:0 0;
+  cursor:grab;
+  user-select:none;
+}
+.diagram-panel svg:active{cursor:grabbing;}
+
+.diagram-toolbar{
+  position:absolute;
+  top:14px;
+  right:14px;
+  z-index:2;
+  display:flex;
+  gap:6px;
+}
+.diagram-toolbar button{
+  width:32px;
+  height:32px;
+  border-radius:7px;
+  border:1px solid var(--border);
+  background:var(--surface);
+  color:var(--text);
+  font-family:'IBM Plex Mono', monospace;
+  font-size:16px;
+  line-height:1;
+  cursor:pointer;
+  box-shadow:var(--shadow);
+}
+.diagram-toolbar button:hover{background:var(--surface-2);}
+.diagram-toolbar button:focus-visible{outline:2px solid var(--accent); outline-offset:2px;}
+
+.diagram-hint{
+  position:absolute;
+  bottom:12px;
+  left:14px;
+  z-index:2;
+  font-size:11px;
+  color:var(--text-muted);
+  background:var(--surface);
+  border:1px solid var(--border);
+  padding:3px 9px;
+  border-radius:5px;
+}
+
+.groups{
+  display:flex;
+  flex-direction:column;
+  gap:28px;
+}
+.group-title{
+  font-size:14px;
+  font-weight:600;
+  margin:0 0 12px 0;
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.group-title .dot{
+  width:8px;
+  height:8px;
+  border-radius:2px;
+}
+.card-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill, minmax(280px, 1fr));
+  gap:12px;
+}
+.card{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-left:3px solid var(--card-accent, var(--accent));
+  border-radius:8px;
+  padding:14px 16px;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+}
+.card h3{
+  margin:0;
+  font-size:14px;
+  font-weight:600;
+  font-family:'IBM Plex Mono', monospace;
+}
+.card p{
+  margin:0;
+  font-size:13px;
+  color:var(--text-muted);
+}
+.card ul{
+  margin:0;
+  padding-left:18px;
+  font-size:13px;
+  color:var(--text-muted);
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+}
+.card b{
+  color:var(--text);
+  font-weight:500;
+}
+
+.diagrams{
+  display:flex;
+  flex-direction:column;
+  gap:28px;
+}
+
+.cost-lists{
+  display:grid;
+  grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));
+  gap:12px;
+  margin:0 0 20px 0;
+}
+
+.callout{
+  background:var(--surface-2);
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:16px 18px;
+  font-size:13.5px;
+  color:var(--text-muted);
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.callout b{color:var(--text);font-weight:600;}
+.callout ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;}
+
+.env-tables{
+  display:flex;
+  flex-direction:column;
+  gap:26px;
+}
+.env-table-title{
+  font-size:14px;
+  font-weight:600;
+  margin:0 0 10px 0;
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.env-table-title .dot{
+  width:8px;
+  height:8px;
+  border-radius:2px;
+}
+.table-wrap{
+  border:1px solid var(--border);
+  border-radius:10px;
+  overflow-x:auto;
+  background:var(--surface);
+  box-shadow:var(--shadow);
+}
+table.env-table{
+  width:100%;
+  border-collapse:collapse;
+  font-size:13px;
+}
+table.env-table th, table.env-table td{
+  padding:9px 14px;
+  border-bottom:1px solid var(--border);
+  text-align:left;
+  white-space:nowrap;
+}
+table.env-table th{
+  background:var(--surface-2);
+  color:var(--text-muted);
+  font-weight:600;
+  text-transform:uppercase;
+  font-size:10.5px;
+  letter-spacing:0.06em;
+}
+table.env-table tr:last-child td{border-bottom:none;}
+table.env-table td.num{text-align:right;font-family:'IBM Plex Mono', monospace;}
+table.env-table tr.total td{font-weight:600;background:var(--surface-2);}
+.cost-note{
+  margin:20px 0 0 0;
+  font-size:13.5px;
+  color:var(--text-muted);
+  max-width:110ch;
+}
+table.env-table td.mono{font-family:'IBM Plex Mono', monospace;}
+table.env-table td .badge{
+  font-family:'IBM Plex Mono', monospace;
+  font-size:11px;
+  padding:2px 8px;
+  border-radius:5px;
+  background:var(--accent-soft);
+  color:var(--accent);
+}
+table.env-table td .badge.secret{
+  background:var(--accent-2-soft);
+  color:var(--accent-2);
+}
+
+footer{
+  font-size:12px;
+  color:var(--text-muted);
+  text-align:center;
+  padding-top:8px;
+}
+</style>
+</head>
+<body>
+
+<div class="page">
+
+  <!-- ===== HEADER — app identity ===== -->
+  <header>
+    <span class="eyebrow">AWS Architecture</span>
+    <h1>[[APP NAME]] [[Infrastructure / Platform / Architecture]]</h1>
+    <p class="subtitle">[[One-sentence description of what the architecture does and its key design stance, e.g. "Path-routed backend behind centralized auth, with a static frontend on S3/CloudFront."]]</p>
+    <div class="stack-line">
+      <!-- One <span> per notable technology/service named in the app idea. 3-6 is typical. -->
+      <span>[[tech 1]]</span>
+      <span>[[tech 2]]</span>
+      <span>[[tech 3]]</span>
+    </div>
+  </header>
+
+  <!-- ===== DIAGRAMS — mermaid flowcharts =====
+       One block per diagram, each with a short title. Follow the skill's Diagram Rules. -->
+  <section>
+    <h2>Architecture Diagrams</h2>
+    <div class="diagrams">
+
+      <div>
+        <p class="group-title">[[Diagram title, e.g. High-Level]]</p>
+        <div class="diagram-panel">
+          <div class="diagram-toolbar">
+            <button class="zoom-in" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+            <button class="zoom-out" type="button" aria-label="Zoom out" title="Zoom out">&minus;</button>
+            <button class="zoom-reset" type="button" aria-label="Reset zoom" title="Reset zoom">&#8634;</button>
+          </div>
+          <div class="diagram-hint">Scroll to zoom &middot; drag to pan</div>
+<pre class="mermaid">
+[[Mermaid flowchart definition]]
+</pre>
+        </div>
+      </div>
+
+      <!-- repeat this whole block per diagram -->
+
+    </div>
+  </section>
+
+  <!-- ===== COMPONENT NOTES =====
+       One group per layer, in the same order as the diagrams. Cycle the group dot and each card's --card-accent through
+       var(--accent), var(--accent-2), var(--accent-3), var(--accent-4).
+       Each card: two to four short bullets. Why it was picked, then its security highlights.
+       No cost or prices. -->
+  <section>
+    <h2>Component Notes</h2>
+    <div class="groups">
+
+      <div>
+        <p class="group-title"><span class="dot" style="background:var(--accent)"></span>[[Layer name, e.g. Edge]]</p>
+        <div class="card-grid">
+          <div class="card" style="--card-accent:var(--accent)">
+            <h3>[[Service name]]</h3>
+            <ul>
+              <li>[[Why it was picked]]</li>
+              <li>[[Security highlight]]</li>
+            </ul>
+          </div>
+          <!-- repeat .card per component in this group -->
+        </div>
+      </div>
+
+      <!-- repeat this whole group block per layer -->
+
+    </div>
+  </section>
+
+  <!-- ===== COST =====
+       Every price comes from AWS. Never from memory.
+       Traffic: defined once.
+       Both tables: one row per component, then the Total row.
+       Monthly Cost: $6, < $1, or $0. Based On: size or usage from the Traffic list, no prices. -->
+  <section>
+    <h2>Cost</h2>
+    <div class="cost-lists">
+      <div class="callout">
+        <b>Assumptions</b>
+        <ul>
+          <li>[[Region]]</li>
+          <li>On-demand prices</li>
+          <li>730 hours per month</li>
+          <li>No Free Tier</li>
+        </ul>
+      </div>
+      <div class="callout">
+        <b>Traffic (per month)</b>
+        <ul>
+          <li>[[e.g. 1,000 monthly active users]]</li>
+          <!-- repeat <li> per traffic number -->
+        </ul>
+      </div>
+    </div>
+    <!-- Monthly Cost: whole dollars ($6), < $1 for small costs, $0 for none. -->
+    <div class="env-tables">
+
+      <div>
+        <p class="env-table-title"><span class="dot" style="background:var(--accent)"></span>Always-On (per month)</p>
+        <div class="table-wrap">
+          <table class="env-table">
+            <thead>
+              <tr><th>Component</th><th>Monthly Cost (USD)</th><th>Based On</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>[[Component]]</td><td class="num">[[$12]]</td><td>[[e.g. db.t4g.micro, 730 hours]]</td></tr>
+              <!-- repeat <tr> per always-on component -->
+              <tr class="total"><td>Total</td><td class="num">[[$12]]</td><td></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div>
+        <p class="env-table-title"><span class="dot" style="background:var(--accent-2)"></span>Usage-Based</p>
+        <div class="table-wrap">
+          <table class="env-table">
+            <thead>
+              <tr><th>Component</th><th>Monthly Cost (USD)</th><th>Based On</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>[[Component]]</td><td class="num">[[$6]]</td><td>[[e.g. 1,000 monthly active users]]</td></tr>
+              <!-- repeat <tr> per usage-based component -->
+              <tr class="total"><td>Total</td><td class="num">[[$6]]</td><td></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+    <p class="cost-note">[[Note: charges outside the app, e.g. domain and DNS.]]</p>
+  </section>
+
+  <!-- ===== CONFIG TABLE (optional) =====
+       Include this whole <section> ONLY when the app idea specifies environment variables,
+       secrets, or other structured config values per component. Omit entirely otherwise —
+       do not add it "for completeness."
+       One <div> per component that has config; each gets its own <div class="table-wrap"><table>.
+       Use the "badge"/"badge secret" spans to mark which rows are plain env vars vs.
+       secret references. Add a final table listing each secret's storage format and keys,
+       if any component uses secrets. Cycle the dot/group accent per component as in
+       Component Notes. -->
+  <section>
+    <h2>Environment Variables and Secrets</h2>
+    <div class="env-tables">
+
+      <div>
+        <p class="env-table-title"><span class="dot" style="background:var(--accent)"></span>[[Component name]]</p>
+        <div class="table-wrap">
+          <table class="env-table">
+            <thead>
+              <tr><th>Name</th><th>Type</th><th>Value / Secret Reference</th></tr>
+            </thead>
+            <tbody>
+              <tr><td class="mono">[[VAR_NAME]]</td><td><span class="badge">environment</span></td><td class="mono">[[literal value or placeholder]]</td></tr>
+              <tr><td class="mono">[[SECRET_VAR_NAME]]</td><td><span class="badge secret">secret</span></td><td class="mono">[[secret name]] → [[key]]</td></tr>
+              <!-- repeat <tr> per variable -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- repeat this whole group block per component with config -->
+
+    </div>
+  </section>
+
+  <footer>[[Short tagline, e.g. "App Name · one-line architecture summary"]]</footer>
+
+</div>
+
+<!-- ===== RENDERING CHROME — do not modify =====
+     Loads mermaid and wires up zoom/pan on every diagram panel. This block is identical across
+     every app this skill produces. -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+  mermaid.initialize({
+    startOnLoad: false,
+    theme: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'default'
+  });
+
+  (async function renderDiagrams(){
+    await mermaid.run({ querySelector: '.mermaid' });
+    document.querySelectorAll('.diagram-panel').forEach(setupPanel);
+  })();
+
+  function setupPanel(panel){
+    const svg = panel.querySelector('svg');
+    if (!svg) return;
+
+    svg.removeAttribute('height');
+    svg.style.maxWidth = 'none';
+
+    const vb = svg.viewBox && svg.viewBox.baseVal;
+    const box = svg.getBBox();
+    const svgW = (vb && vb.width) || box.width;
+    const svgH = (vb && vb.height) || box.height;
+    svg.setAttribute('width', svgW);
+    svg.setAttribute('height', svgH);
+
+    const state = { scale: 1, x: 0, y: 0 };
+    const MIN_SCALE = 0.3;
+    const MAX_SCALE = 6;
+
+    function apply(){
+      svg.style.transform = `translate(${state.x}px, ${state.y}px) scale(${state.scale})`;
+    }
+
+    function fit(){
+      const rect = panel.getBoundingClientRect();
+      const scale = Math.min(rect.width / svgW, rect.height / svgH) * 0.92;
+      state.scale = Math.min(Math.max(scale, MIN_SCALE), MAX_SCALE);
+      state.x = (rect.width - svgW * state.scale) / 2;
+      state.y = (rect.height - svgH * state.scale) / 2;
+      apply();
+    }
+
+    function zoomAt(clientX, clientY, factor){
+      const rect = panel.getBoundingClientRect();
+      const px = clientX - rect.left;
+      const py = clientY - rect.top;
+      const prevScale = state.scale;
+      const newScale = Math.min(Math.max(prevScale * factor, MIN_SCALE), MAX_SCALE);
+      state.x = px - (px - state.x) * (newScale / prevScale);
+      state.y = py - (py - state.y) * (newScale / prevScale);
+      state.scale = newScale;
+      apply();
+    }
+
+    fit();
+
+    panel.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+      zoomAt(e.clientX, e.clientY, factor);
+    }, { passive: false });
+
+    let dragging = false, startX = 0, startY = 0, origX = 0, origY = 0;
+    svg.addEventListener('mousedown', (e) => {
+      dragging = true;
+      startX = e.clientX; startY = e.clientY;
+      origX = state.x; origY = state.y;
+      e.preventDefault();
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!dragging) return;
+      state.x = origX + (e.clientX - startX);
+      state.y = origY + (e.clientY - startY);
+      apply();
+    });
+    window.addEventListener('mouseup', () => { dragging = false; });
+
+    function zoomAtCenter(factor){
+      const rect = panel.getBoundingClientRect();
+      zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, factor);
+    }
+    panel.querySelector('.zoom-in').addEventListener('click', () => zoomAtCenter(1.25));
+    panel.querySelector('.zoom-out').addEventListener('click', () => zoomAtCenter(1 / 1.25));
+    panel.querySelector('.zoom-reset').addEventListener('click', fit);
+
+    window.addEventListener('resize', fit);
+  }
+</script>
+
+</body>
+</html>

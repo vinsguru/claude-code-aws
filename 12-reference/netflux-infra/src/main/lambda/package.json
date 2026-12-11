@@ -1,0 +1,8 @@
+{
+  "name": "netflux-infra-lambdas",
+  "private": true,
+  "description": "Custom resource Lambda handlers for the Netflux infra stacks",
+  "dependencies": {
+    "pg": "8.20.0"
+  }
+}

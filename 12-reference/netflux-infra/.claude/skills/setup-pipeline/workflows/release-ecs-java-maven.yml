@@ -1,0 +1,160 @@
+# Template: release an ECS service built with Java and Maven.
+# A push releases to dev. A manual run releases a commit to the environment it names.
+# Add one case line per environment in "Resolve target".
+
+name: Release __COMPONENT__
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "__COMPONENT_DIR__/**"
+      - ".github/workflows/release-__COMPONENT__.yml"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to release to
+        type: choice
+        options: [__ENVIRONMENTS__]
+      sha:
+        description: Full commit SHA to release
+        required: true
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment || 'dev' }}
+    concurrency:
+      group: release-__COMPONENT__-${{ inputs.environment || 'dev' }}
+      cancel-in-progress: false
+    env:
+      TARGET_ENV: ${{ inputs.environment || 'dev' }}
+      IMAGE_TAG: ${{ inputs.sha || github.sha }}
+    steps:
+      - name: Resolve target
+        id: target
+        run: |
+          case "$TARGET_ENV" in
+            __ENV__) ROLE="__RELEASE_ROLE_ARN__"; REGION="__REGION__"; STACK="__STACK_ID__" ;;
+            *) echo "Unknown environment: $TARGET_ENV" >&2; exit 1 ;;
+          esac
+          { echo "role=$ROLE"; echo "region=$REGION"; echo "stack=$STACK"; } >> "$GITHUB_OUTPUT"
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.IMAGE_TAG }}
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ steps.target.outputs.role }}
+          aws-region: ${{ steps.target.outputs.region }}
+
+      - name: Read stack outputs
+        id: stack
+        env:
+          STACK: ${{ steps.target.outputs.stack }}
+        run: |
+          OUTPUTS=$(aws cloudformation describe-stacks --stack-name "$STACK" --query 'Stacks[0].Outputs' --output json)
+          URI=$(jq -r '.[] | select(.OutputKey=="__REPOSITORY_URI_OUTPUT__") | .OutputValue' <<< "$OUTPUTS")
+          REGISTRY="${URI%%/*}"
+          {
+            echo "uri=$URI"
+            echo "registry=$REGISTRY"
+            echo "registry_id=${REGISTRY%%.*}"
+            echo "registry_region=$(cut -d. -f4 <<< "$REGISTRY")"
+            echo "repository=${URI#*/}"
+            echo "parameter=$(jq -r '.[] | select(.OutputKey=="__TAG_PARAMETER_OUTPUT__") | .OutputValue' <<< "$OUTPUTS")"
+          } >> "$GITHUB_OUTPUT"
+
+      # The repository lives in the shared stacks, so name its registry and region.
+      - name: Check for an existing image
+        id: image
+        env:
+          REGISTRY_ID: ${{ steps.stack.outputs.registry_id }}
+          REGISTRY_REGION: ${{ steps.stack.outputs.registry_region }}
+          REPOSITORY: ${{ steps.stack.outputs.repository }}
+        run: |
+          if aws ecr describe-images --registry-id "$REGISTRY_ID" --region "$REGISTRY_REGION" \
+              --repository-name "$REPOSITORY" --image-ids imageTag="$IMAGE_TAG" > /dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Only the dev release builds. Every other environment releases an image dev already built.
+      - name: Stop when the image is missing
+        if: steps.image.outputs.exists == 'false' && env.TARGET_ENV != 'dev'
+        run: |
+          echo "No image for $IMAGE_TAG. Release this commit to dev first." >&2
+          exit 1
+
+      - name: Set up JDK
+        if: steps.image.outputs.exists == 'false'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "__RUNTIME_VERSION__"
+          cache: maven
+
+      - name: Build and test
+        if: steps.image.outputs.exists == 'false'
+        run: mvn -B clean package
+        working-directory: ./__COMPONENT_DIR__
+
+      - name: Log in to Amazon ECR
+        if: steps.image.outputs.exists == 'false'
+        env:
+          REGISTRY: ${{ steps.stack.outputs.registry }}
+          REGISTRY_REGION: ${{ steps.stack.outputs.registry_region }}
+        run: aws ecr get-login-password --region "$REGISTRY_REGION" | docker login --username AWS --password-stdin "$REGISTRY"
+
+      - name: Set up QEMU
+        if: steps.image.outputs.exists == 'false'
+        uses: docker/setup-qemu-action@v4
+
+      - name: Set up Docker Buildx
+        if: steps.image.outputs.exists == 'false'
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build and push image
+        if: steps.image.outputs.exists == 'false'
+        env:
+          IMAGE: ${{ steps.stack.outputs.uri }}:${{ env.IMAGE_TAG }}
+        run: |
+          docker buildx build --platform __PLATFORM__ \
+            --provenance=false \
+            -t "$IMAGE" \
+            --cache-from type=gha \
+            --cache-to type=gha,mode=max \
+            --push ./__COMPONENT_DIR__
+
+      # Change only the image tag. Every other parameter keeps its value.
+      - name: Release the image
+        env:
+          STACK: ${{ steps.target.outputs.stack }}
+          PARAMETER: ${{ steps.stack.outputs.parameter }}
+        run: |
+          ARGS=()
+          for KEY in $(aws cloudformation describe-stacks --stack-name "$STACK" --query 'Stacks[0].Parameters[].ParameterKey' --output text); do
+            if [ "$KEY" = "$PARAMETER" ]; then
+              ARGS+=("ParameterKey=$KEY,ParameterValue=$IMAGE_TAG")
+            else
+              ARGS+=("ParameterKey=$KEY,UsePreviousValue=true")
+            fi
+          done
+          if ! OUTPUT=$(aws cloudformation update-stack --stack-name "$STACK" --use-previous-template \
+              --parameters "${ARGS[@]}" --capabilities CAPABILITY_IAM CAPABILITY_NAMED_IAM 2>&1); then
+            if grep -q "No updates are to be performed" <<< "$OUTPUT"; then
+              echo "This image is already released."
+              exit 0
+            fi
+            echo "$OUTPUT" >&2
+            exit 1
+          fi
+          aws cloudformation wait stack-update-complete --stack-name "$STACK"

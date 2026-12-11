@@ -1,0 +1,81 @@
+# Template: release a static site to S3 behind CloudFront.
+# A push releases to dev. A manual run releases a commit to the environment it names.
+# Add one case line per environment in "Resolve target".
+# Replace the build block with the site's build steps, or remove it when the site has none.
+
+name: Release __COMPONENT__
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "__COMPONENT_DIR__/**"
+      - ".github/workflows/release-__COMPONENT__.yml"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to release to
+        type: choice
+        options: [__ENVIRONMENTS__]
+      sha:
+        description: Full commit SHA to release
+        required: true
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment || 'dev' }}
+    concurrency:
+      group: release-__COMPONENT__-${{ inputs.environment || 'dev' }}
+      cancel-in-progress: false
+    env:
+      TARGET_ENV: ${{ inputs.environment || 'dev' }}
+    steps:
+      - name: Resolve target
+        id: target
+        run: |
+          case "$TARGET_ENV" in
+            __ENV__) ROLE="__RELEASE_ROLE_ARN__"; REGION="__REGION__"; STACK="__STACK_ID__" ;;
+            *) echo "Unknown environment: $TARGET_ENV" >&2; exit 1 ;;
+          esac
+          { echo "role=$ROLE"; echo "region=$REGION"; echo "stack=$STACK"; } >> "$GITHUB_OUTPUT"
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.sha || github.sha }}
+
+      # ---- Build block: replace or remove ----
+      - name: Build
+        run: __BUILD_COMMAND__
+        working-directory: ./__COMPONENT_DIR__
+      # ---- End build block ----
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ steps.target.outputs.role }}
+          aws-region: ${{ steps.target.outputs.region }}
+
+      - name: Read stack outputs
+        id: stack
+        env:
+          STACK: ${{ steps.target.outputs.stack }}
+        run: |
+          OUTPUTS=$(aws cloudformation describe-stacks --stack-name "$STACK" --query 'Stacks[0].Outputs' --output json)
+          echo "bucket=$(jq -r '.[] | select(.OutputKey=="__BUCKET_OUTPUT__") | .OutputValue' <<< "$OUTPUTS")" >> "$GITHUB_OUTPUT"
+          echo "distribution=$(jq -r '.[] | select(.OutputKey=="__DISTRIBUTION_OUTPUT__") | .OutputValue' <<< "$OUTPUTS")" >> "$GITHUB_OUTPUT"
+
+      - name: Sync to S3
+        env:
+          BUCKET: ${{ steps.stack.outputs.bucket }}
+        run: aws s3 sync "./__SITE_DIR__" "s3://$BUCKET" --delete
+
+      - name: Invalidate the CloudFront cache
+        env:
+          DISTRIBUTION: ${{ steps.stack.outputs.distribution }}
+        run: aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION" --paths "/*"

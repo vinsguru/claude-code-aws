@@ -1,0 +1,9 @@
+I want to host a web app where users sign up, log in, and create, view, and delete their own private text notes. Users must never see each other's notes.
+
+Users can export all their notes as a CSV file. They get an email with a secure download link that expires in 15 minutes.
+
+The frontend is a static single-page app. The backend runs in Docker and stores users and notes in a relational (SQL) database.
+
+The backend reads these environment variables: DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, and SENDER_EMAIL. DB_PASSWORD must be stored as a secret.
+
+Traffic is steady, around 10,000 users a day.

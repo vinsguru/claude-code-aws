@@ -1,0 +1,9 @@
+INSERT INTO movie (id, title, vote_average, vote_count, release_date, revenue, runtime, backdrop_path, budget, homepage, overview, popularity, poster_path, genres, themes) VALUES
+(101, 'Target Movie', 7.0, 1000, '2021-01-01', 100000000, 120, '/backdrop101.jpg', 50000000, 'https://example.com/101', 'The target movie for similarity tests.', 50.0, '/poster101.jpg', ARRAY['Action','Adventure'], ARRAY['Heroism']),
+(102, 'Double Match', 7.2, 800, '2021-02-01', 90000000, 110, '/backdrop102.jpg', 40000000, 'https://example.com/102', 'Shares both genres with the target.', 48.0, '/poster102.jpg', ARRAY['Action','Adventure'], ARRAY['Heroism']),
+(103, 'High Votes Single Match', 6.8, 5000, '2021-03-01', 200000000, 115, '/backdrop103.jpg', 80000000, 'https://example.com/103', 'Shares one genre but has far more votes.', 90.0, '/poster103.jpg', ARRAY['Action'], ARRAY['Rivalry']),
+(104, 'Low Votes Single Match', 6.5, 200, '2021-04-01', 10000000, 100, '/backdrop104.jpg', 5000000, 'https://example.com/104', 'Shares one genre with modest votes.', 20.0, '/poster104.jpg', ARRAY['Adventure'], ARRAY['Journey']),
+(105, 'No Shared Genre', 7.1, 900, '2021-05-01', 30000000, 105, '/backdrop105.jpg', 15000000, 'https://example.com/105', 'Does not share a genre with the target.', 30.0, '/poster105.jpg', ARRAY['Comedy'], ARRAY['Fun']),
+(106, 'Genreless Movie', 6.0, 100, '2021-06-01', 5000000, 90, '/backdrop106.jpg', 1000000, 'https://example.com/106', 'Has no genres at all.', 10.0, '/poster106.jpg', ARRAY[]::text[], ARRAY[]::text[]),
+(107, 'Tie A', 6.9, 150, '2021-07-01', 20000000, 108, '/backdrop107.jpg', 8000000, 'https://example.com/107', 'Ties with movie 108 on match count and votes.', 25.0, '/poster107.jpg', ARRAY['Action'], ARRAY['Rivalry']),
+(108, 'Tie B', 6.9, 150, '2021-08-01', 20000000, 108, '/backdrop108.jpg', 8000000, 'https://example.com/108', 'Ties with movie 107 on match count and votes.', 25.0, '/poster108.jpg', ARRAY['Action'], ARRAY['Rivalry']);

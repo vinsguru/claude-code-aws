@@ -1,0 +1,13 @@
+CREATE TABLE users (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    username VARCHAR(255) NOT NULL UNIQUE,
+    password VARCHAR(255) NOT NULL,
+    name     VARCHAR(255) NOT NULL
+);
+
+CREATE TABLE watchlist (
+    id       BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id  BIGINT NOT NULL REFERENCES users(id),
+    movie_id BIGINT NOT NULL,
+    UNIQUE (user_id, movie_id)
+);

@@ -1,0 +1,85 @@
+# Infra pull request checks: run the tests, then diff shared and every environment.
+
+name: Infra PR
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "environments/**"
+      - "pom.xml"
+      - "cdk.json"
+      - ".github/workflows/infra-*.yml"
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: infra-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - name: Test
+        run: mvn -B clean test
+
+  diff:
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - env: shared
+            role: arn:aws:iam::111122223333:role/NetfluxInfraDeploy
+            region: us-west-2
+          - env: dev
+            role: arn:aws:iam::111122223333:role/NetfluxInfraDeploy
+            region: us-west-2
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      # NodejsFunction bundles the custom resource Lambdas locally with esbuild.
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: src/main/lambda/package-lock.json
+
+      - name: Install Lambda dependencies and esbuild
+        run: |
+          npm ci --prefix src/main/lambda
+          npm install --global esbuild@0.28.2
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ matrix.role }}
+          aws-region: ${{ matrix.region }}
+
+      # Synth runs first, so cdk-nag errors fail this step.
+      - name: Diff
+        run: npx --yes aws-cdk@2.1140.0 diff -c env=${{ matrix.env }} --method auto

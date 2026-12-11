@@ -1,0 +1,737 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contact Form AWS Architecture</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --bg:#f5f6f8;
+  --surface:#ffffff;
+  --surface-2:#eef0f4;
+  --border:#dbe0e7;
+  --text:#1a2130;
+  --text-muted:#5c6572;
+  --accent:#2f5fd6;
+  --accent-soft:#e8edfc;
+  --accent-2:#c97a2b;
+  --accent-2-soft:#f8ead9;
+  --accent-3:#2f8f6b;
+  --accent-3-soft:#e2f2ea;
+  --accent-4:#7a4fc2;
+  --accent-4-soft:#efe6fa;
+  --mono-bg:#eef0f4;
+  --shadow: 0 1px 2px rgba(20,24,32,0.06), 0 8px 24px rgba(20,24,32,0.04);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#12151b;
+    --surface:#1a1f28;
+    --surface-2:#20262f;
+    --border:#2c333e;
+    --text:#e7eaf0;
+    --text-muted:#9aa4b2;
+    --accent:#6f93ff;
+    --accent-soft:#232b41;
+    --accent-2:#e3a15a;
+    --accent-2-soft:#332a1e;
+    --accent-3:#5fc79a;
+    --accent-3-soft:#1c2e28;
+    --accent-4:#a883e8;
+    --accent-4-soft:#2a2338;
+    --mono-bg:#20262f;
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.25);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#12151b;
+  --surface:#1a1f28;
+  --surface-2:#20262f;
+  --border:#2c333e;
+  --text:#e7eaf0;
+  --text-muted:#9aa4b2;
+  --accent:#6f93ff;
+  --accent-soft:#232b41;
+  --accent-2:#e3a15a;
+  --accent-2-soft:#332a1e;
+  --accent-3:#5fc79a;
+  --accent-3-soft:#1c2e28;
+  --accent-4:#a883e8;
+  --accent-4-soft:#2a2338;
+  --mono-bg:#20262f;
+  --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.25);
+}
+
+*{box-sizing:border-box;}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  line-height:1.5;
+}
+.page{
+  max-width:1360px;
+  margin:0 auto;
+  padding:48px 24px 72px;
+  display:flex;
+  flex-direction:column;
+  gap:36px;
+}
+code, .mono{
+  font-family:'IBM Plex Mono', ui-monospace, Menlo, monospace;
+}
+
+header{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  border-bottom:1px solid var(--border);
+  padding-bottom:28px;
+}
+.eyebrow{
+  font-family:'IBM Plex Mono', monospace;
+  font-size:12px;
+  letter-spacing:0.08em;
+  text-transform:uppercase;
+  color:var(--accent);
+}
+h1{
+  font-size:30px;
+  font-weight:700;
+  margin:0;
+  text-wrap:balance;
+  letter-spacing:-0.01em;
+}
+.subtitle{
+  color:var(--text-muted);
+  font-size:15px;
+  max-width:62ch;
+}
+.stack-line{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  margin-top:4px;
+}
+.stack-line span{
+  font-family:'IBM Plex Mono', monospace;
+  font-size:12px;
+  background:var(--surface-2);
+  border:1px solid var(--border);
+  color:var(--text-muted);
+  padding:3px 9px;
+  border-radius:5px;
+}
+
+section h2{
+  font-size:13px;
+  font-weight:600;
+  text-transform:uppercase;
+  letter-spacing:0.07em;
+  color:var(--text-muted);
+  margin:0 0 14px 0;
+}
+
+.diagram-panel{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:12px;
+  box-shadow:var(--shadow);
+  padding:0;
+  position:relative;
+  height:min(72vh, 720px);
+  overflow:hidden;
+}
+.diagram-panel pre.mermaid{
+  margin:0;
+}
+.diagram-panel svg{
+  position:absolute;
+  top:0;
+  left:0;
+  transform-origin:0 0;
+  cursor:grab;
+  user-select:none;
+}
+.diagram-panel svg:active{cursor:grabbing;}
+
+.diagram-toolbar{
+  position:absolute;
+  top:14px;
+  right:14px;
+  z-index:2;
+  display:flex;
+  gap:6px;
+}
+.diagram-toolbar button{
+  width:32px;
+  height:32px;
+  border-radius:7px;
+  border:1px solid var(--border);
+  background:var(--surface);
+  color:var(--text);
+  font-family:'IBM Plex Mono', monospace;
+  font-size:16px;
+  line-height:1;
+  cursor:pointer;
+  box-shadow:var(--shadow);
+}
+.diagram-toolbar button:hover{background:var(--surface-2);}
+.diagram-toolbar button:focus-visible{outline:2px solid var(--accent); outline-offset:2px;}
+
+.diagram-hint{
+  position:absolute;
+  bottom:12px;
+  left:14px;
+  z-index:2;
+  font-size:11px;
+  color:var(--text-muted);
+  background:var(--surface);
+  border:1px solid var(--border);
+  padding:3px 9px;
+  border-radius:5px;
+}
+
+.groups{
+  display:flex;
+  flex-direction:column;
+  gap:28px;
+}
+.group-title{
+  font-size:14px;
+  font-weight:600;
+  margin:0 0 12px 0;
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.group-title .dot{
+  width:8px;
+  height:8px;
+  border-radius:2px;
+}
+.card-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill, minmax(280px, 1fr));
+  gap:12px;
+}
+.card{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-left:3px solid var(--card-accent, var(--accent));
+  border-radius:8px;
+  padding:14px 16px;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+}
+.card h3{
+  margin:0;
+  font-size:14px;
+  font-weight:600;
+  font-family:'IBM Plex Mono', monospace;
+}
+.card p{
+  margin:0;
+  font-size:13px;
+  color:var(--text-muted);
+}
+.card ul{
+  margin:0;
+  padding-left:18px;
+  font-size:13px;
+  color:var(--text-muted);
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+}
+.card b{
+  color:var(--text);
+  font-weight:500;
+}
+
+.diagrams{
+  display:flex;
+  flex-direction:column;
+  gap:28px;
+}
+
+.cost-lists{
+  display:grid;
+  grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));
+  gap:12px;
+  margin:0 0 20px 0;
+}
+
+.callout{
+  background:var(--surface-2);
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:16px 18px;
+  font-size:13.5px;
+  color:var(--text-muted);
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.callout b{color:var(--text);font-weight:600;}
+.callout ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;}
+
+.env-tables{
+  display:flex;
+  flex-direction:column;
+  gap:26px;
+}
+.env-table-title{
+  font-size:14px;
+  font-weight:600;
+  margin:0 0 10px 0;
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.env-table-title .dot{
+  width:8px;
+  height:8px;
+  border-radius:2px;
+}
+.table-wrap{
+  border:1px solid var(--border);
+  border-radius:10px;
+  overflow-x:auto;
+  background:var(--surface);
+  box-shadow:var(--shadow);
+}
+table.env-table{
+  width:100%;
+  border-collapse:collapse;
+  font-size:13px;
+}
+table.env-table th, table.env-table td{
+  padding:9px 14px;
+  border-bottom:1px solid var(--border);
+  text-align:left;
+  white-space:nowrap;
+}
+table.env-table th{
+  background:var(--surface-2);
+  color:var(--text-muted);
+  font-weight:600;
+  text-transform:uppercase;
+  font-size:10.5px;
+  letter-spacing:0.06em;
+}
+table.env-table tr:last-child td{border-bottom:none;}
+table.env-table td.num{text-align:right;font-family:'IBM Plex Mono', monospace;}
+table.env-table tr.total td{font-weight:600;background:var(--surface-2);}
+.cost-note{
+  margin:20px 0 0 0;
+  font-size:13.5px;
+  color:var(--text-muted);
+  max-width:110ch;
+}
+table.env-table td.mono{font-family:'IBM Plex Mono', monospace;}
+table.env-table td .badge{
+  font-family:'IBM Plex Mono', monospace;
+  font-size:11px;
+  padding:2px 8px;
+  border-radius:5px;
+  background:var(--accent-soft);
+  color:var(--accent);
+}
+table.env-table td .badge.secret{
+  background:var(--accent-2-soft);
+  color:var(--accent-2);
+}
+
+footer{
+  font-size:12px;
+  color:var(--text-muted);
+  text-align:center;
+  padding-top:8px;
+}
+</style>
+</head>
+<body>
+
+<div class="page">
+
+  <header>
+    <span class="eyebrow">AWS Architecture</span>
+    <h1>Contact Form Landing Page Architecture</h1>
+    <p class="subtitle">A static landing page on S3 and CloudFront, with a serverless Contact Us form (API Gateway and Lambda) that saves each submission to DynamoDB and emails it to the owner through SNS.</p>
+    <div class="stack-line">
+      <span>Amazon CloudFront</span>
+      <span>Amazon S3</span>
+      <span>Amazon API Gateway</span>
+      <span>AWS Lambda</span>
+      <span>Amazon DynamoDB</span>
+      <span>Amazon SNS</span>
+    </div>
+  </header>
+
+  <section>
+    <h2>Architecture Diagrams</h2>
+    <div class="diagrams">
+
+      <div>
+        <p class="group-title">High-Level</p>
+        <div class="diagram-panel">
+          <div class="diagram-toolbar">
+            <button class="zoom-in" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+            <button class="zoom-out" type="button" aria-label="Zoom out" title="Zoom out">&minus;</button>
+            <button class="zoom-reset" type="button" aria-label="Reset zoom" title="Reset zoom">&#8634;</button>
+          </div>
+          <div class="diagram-hint">Scroll to zoom &middot; drag to pan</div>
+<pre class="mermaid">
+flowchart LR
+  visitor["Visitor (browser)"]
+  cf["CloudFront<br/>app.example.com"]
+  s3["S3<br/>landing page files"]
+  api["API Gateway<br/>HTTP API"]
+  fn["Lambda<br/>contact handler"]
+  ddb["DynamoDB<br/>submissions"]
+  sns["SNS<br/>notification topic"]
+  owner["Owner inbox"]
+
+  visitor -->|"open page"| cf
+  cf -->|"get files"| s3
+  visitor -->|"submit form"| cf
+  cf -->|"POST /api/contact"| api
+  api -->|"invoke"| fn
+  fn -->|"save"| ddb
+  fn -->|"publish"| sns
+  sns -->|"email"| owner
+</pre>
+        </div>
+      </div>
+
+      <div>
+        <p class="group-title">Edge</p>
+        <div class="diagram-panel">
+          <div class="diagram-toolbar">
+            <button class="zoom-in" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+            <button class="zoom-out" type="button" aria-label="Zoom out" title="Zoom out">&minus;</button>
+            <button class="zoom-reset" type="button" aria-label="Reset zoom" title="Reset zoom">&#8634;</button>
+          </div>
+          <div class="diagram-hint">Scroll to zoom &middot; drag to pan</div>
+<pre class="mermaid">
+flowchart LR
+  visitor["Visitor (browser)"]
+  subgraph edge["CloudFront distribution · app.example.com"]
+    bdefault["Default behavior /*<br/>cached static files"]
+    bapi["Behavior /api/contact<br/>POST, no cache"]
+  end
+  s3["S3<br/>private bucket"]
+  api["API Gateway<br/>HTTP API"]
+
+  visitor -->|"HTTPS GET"| bdefault
+  visitor -->|"HTTPS POST"| bapi
+  bdefault -->|"signed read (OAC)"| s3
+  bapi -->|"forward with secret header"| api
+</pre>
+        </div>
+      </div>
+
+      <div>
+        <p class="group-title">Compute</p>
+        <div class="diagram-panel">
+          <div class="diagram-toolbar">
+            <button class="zoom-in" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+            <button class="zoom-out" type="button" aria-label="Zoom out" title="Zoom out">&minus;</button>
+            <button class="zoom-reset" type="button" aria-label="Reset zoom" title="Reset zoom">&#8634;</button>
+          </div>
+          <div class="diagram-hint">Scroll to zoom &middot; drag to pan</div>
+<pre class="mermaid">
+flowchart LR
+  cf["CloudFront<br/>/api/contact"]
+  api["API Gateway<br/>HTTP API"]
+  fn["Lambda<br/>contact handler"]
+  ddb["DynamoDB<br/>submissions"]
+  sns["SNS<br/>notification topic"]
+  logs["CloudWatch Logs<br/>function logs"]
+
+  cf -->|"POST"| api
+  api -->|"invoke"| fn
+  fn -->|"validate, then save"| ddb
+  fn -->|"publish summary"| sns
+  fn -->|"write logs"| logs
+</pre>
+        </div>
+      </div>
+
+      <div>
+        <p class="group-title">Data</p>
+        <div class="diagram-panel">
+          <div class="diagram-toolbar">
+            <button class="zoom-in" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+            <button class="zoom-out" type="button" aria-label="Zoom out" title="Zoom out">&minus;</button>
+            <button class="zoom-reset" type="button" aria-label="Reset zoom" title="Reset zoom">&#8634;</button>
+          </div>
+          <div class="diagram-hint">Scroll to zoom &middot; drag to pan</div>
+<pre class="mermaid">
+flowchart LR
+  fn["Lambda<br/>contact handler"]
+  ddb["DynamoDB<br/>submissions table"]
+  s3["S3<br/>landing page files"]
+  cf["CloudFront"]
+  owner["Owner<br/>AWS Console"]
+
+  fn -->|"write item"| ddb
+  owner -->|"browse submissions"| ddb
+  owner -->|"upload files"| s3
+  cf -->|"read files"| s3
+</pre>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <section>
+    <h2>Component Notes</h2>
+    <div class="groups">
+
+      <div>
+        <p class="group-title"><span class="dot" style="background:var(--accent)"></span>Edge</p>
+        <div class="card-grid">
+          <div class="card" style="--card-accent:var(--accent)">
+            <h3>Amazon CloudFront</h3>
+            <ul>
+              <li>Serves the page and the form endpoint under one custom domain, which also avoids CORS.</li>
+              <li>The <code>/api/contact</code> behavior allows only POST/OPTIONS, uses the CachingDisabled policy, and forwards all viewer headers except Host.</li>
+              <li>HTTPS only (redirects HTTP), uses an ACM certificate in us-east-1, and adds a security-headers response policy.</li>
+              <li>Signs requests to the S3 origin with origin access control (OAC). Adds a secret <code>x-origin-verify</code> header to requests sent to API Gateway.</li>
+            </ul>
+          </div>
+          <div class="card" style="--card-accent:var(--accent)">
+            <h3>Amazon S3 (site bucket)</h3>
+            <ul>
+              <li>The standard, cheapest storage for static landing page files.</li>
+              <li>Block Public Access is on. The bucket policy allows reads only from this distribution through OAC.</li>
+              <li>SSE-S3 encryption at rest. Bucket owner enforced (ACLs disabled).</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <p class="group-title"><span class="dot" style="background:var(--accent-2)"></span>Compute</p>
+        <div class="card-grid">
+          <div class="card" style="--card-accent:var(--accent-2)">
+            <h3>Amazon API Gateway (HTTP API)</h3>
+            <ul>
+              <li>The managed front door for the Lambda function. An HTTP API is the cheapest API Gateway type and proxies to Lambda.</li>
+              <li>One route, <code>POST /api/contact</code>, on the default stage. Stage throttling limits request rates.</li>
+              <li>HTTP APIs can't use CloudFront OAC. Lambda rejects any request without the correct <code>x-origin-verify</code> value, so direct calls to the API endpoint fail.</li>
+            </ul>
+          </div>
+          <div class="card" style="--card-accent:var(--accent-2)">
+            <h3>AWS Lambda (contact handler)</h3>
+            <ul>
+              <li>Pay-per-request compute for a few submissions a day. Runs outside a VPC, because it calls only AWS APIs.</li>
+              <li>Checks the <code>x-origin-verify</code> header first. The shared secret is a long random value kept in the function's encrypted environment variable and in the CloudFront origin settings.</li>
+              <li>Validates name, email, and message (required fields, format, length limits) before saving.</li>
+              <li>The execution role allows only <code>dynamodb:PutItem</code> on the table and <code>sns:Publish</code> on the topic. Low reserved concurrency limits abuse.</li>
+            </ul>
+          </div>
+          <div class="card" style="--card-accent:var(--accent-2)">
+            <h3>Amazon SNS (notification topic)</h3>
+            <ul>
+              <li>The simplest way to email the owner. Needs only a one-time confirmed email subscription, with no domain verification.</li>
+              <li>The topic policy allows publishing only from the Lambda execution role.</li>
+              <li>The email has the submitter's name, email, and message as plain text.</li>
+            </ul>
+          </div>
+          <div class="card" style="--card-accent:var(--accent-2)">
+            <h3>Amazon CloudWatch Logs</h3>
+            <ul>
+              <li>Stores the function's logs for troubleshooting failed submissions.</li>
+              <li>Logs record request IDs and errors, not the message contents. Set a short retention (e.g., 30 days).</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <p class="group-title"><span class="dot" style="background:var(--accent-3)"></span>Data</p>
+        <div class="card-grid">
+          <div class="card" style="--card-accent:var(--accent-3)">
+            <h3>Amazon DynamoDB (submissions)</h3>
+            <ul>
+              <li>Serverless, on-demand table with no idle cost. It fits one write per submission.</li>
+              <li>Partition key <code>id</code> (UUID). Attributes: <code>name</code>, <code>email</code>, <code>message</code>, <code>createdAt</code>. Items are kept until you delete them (no TTL).</li>
+              <li>Encrypted at rest by default. Every access is an IAM-authorized call, and nothing on the internet can reach it directly.</li>
+              <li>The owner browses submissions in the DynamoDB console, using their own IAM sign-in.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <section>
+    <h2>Cost</h2>
+    <div class="cost-lists">
+      <div class="callout">
+        <b>Assumptions</b>
+        <ul>
+          <li>US East (N. Virginia), us-east-1</li>
+          <li>On-demand prices</li>
+          <li>730 hours per month</li>
+          <li>No Free Tier</li>
+        </ul>
+      </div>
+      <div class="callout">
+        <b>Traffic (per month)</b>
+        <ul>
+          <li>1,000 page visits</li>
+          <li>10,000 static file requests (about 10 per visit)</li>
+          <li>1 GB data sent to visitors (about 1 MB per visit)</li>
+          <li>150 form submissions (about 5 per day)</li>
+          <li>10 MB of site files stored</li>
+          <li>1 MB of new submission data</li>
+          <li>10 MB of function logs</li>
+        </ul>
+      </div>
+    </div>
+    <div class="env-tables">
+
+      <div>
+        <p class="env-table-title"><span class="dot" style="background:var(--accent)"></span>Always-On (per month)</p>
+        <div class="table-wrap">
+          <table class="env-table">
+            <thead>
+              <tr><th>Component</th><th>Monthly Cost (USD)</th><th>Based On</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>None</td><td class="num">$0</td><td>Every component is billed per use</td></tr>
+              <tr class="total"><td>Total</td><td class="num">$0</td><td></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div>
+        <p class="env-table-title"><span class="dot" style="background:var(--accent-2)"></span>Usage-Based</p>
+        <div class="table-wrap">
+          <table class="env-table">
+            <thead>
+              <tr><th>Component</th><th>Monthly Cost (USD)</th><th>Based On</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>CloudFront</td><td class="num">&lt; $1</td><td>10,000 static file requests, 150 form submissions, 1 GB data sent to visitors</td></tr>
+              <tr><td>S3</td><td class="num">&lt; $1</td><td>10 MB of site files stored, up to 10,000 static file requests</td></tr>
+              <tr><td>API Gateway</td><td class="num">&lt; $1</td><td>150 form submissions</td></tr>
+              <tr><td>Lambda</td><td class="num">&lt; $1</td><td>150 form submissions</td></tr>
+              <tr><td>DynamoDB</td><td class="num">&lt; $1</td><td>150 form submissions, 1 MB of new submission data</td></tr>
+              <tr><td>SNS</td><td class="num">&lt; $1</td><td>150 form submissions</td></tr>
+              <tr><td>CloudWatch Logs</td><td class="num">&lt; $1</td><td>10 MB of function logs</td></tr>
+              <tr class="total"><td>Total</td><td class="num">&lt; $1</td><td></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+    <p class="cost-note">Not included: domain registration and DNS hosting (e.g., a Route 53 hosted zone) for app.example.com.</p>
+  </section>
+
+  <footer>Contact Form · static page on CloudFront and S3, with a serverless form that saves to DynamoDB and emails through SNS</footer>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+  mermaid.initialize({
+    startOnLoad: false,
+    theme: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'default'
+  });
+
+  (async function renderDiagrams(){
+    await mermaid.run({ querySelector: '.mermaid' });
+    document.querySelectorAll('.diagram-panel').forEach(setupPanel);
+  })();
+
+  function setupPanel(panel){
+    const svg = panel.querySelector('svg');
+    if (!svg) return;
+
+    svg.removeAttribute('height');
+    svg.style.maxWidth = 'none';
+
+    const vb = svg.viewBox && svg.viewBox.baseVal;
+    const box = svg.getBBox();
+    const svgW = (vb && vb.width) || box.width;
+    const svgH = (vb && vb.height) || box.height;
+    svg.setAttribute('width', svgW);
+    svg.setAttribute('height', svgH);
+
+    const state = { scale: 1, x: 0, y: 0 };
+    const MIN_SCALE = 0.3;
+    const MAX_SCALE = 6;
+
+    function apply(){
+      svg.style.transform = `translate(${state.x}px, ${state.y}px) scale(${state.scale})`;
+    }
+
+    function fit(){
+      const rect = panel.getBoundingClientRect();
+      const scale = Math.min(rect.width / svgW, rect.height / svgH) * 0.92;
+      state.scale = Math.min(Math.max(scale, MIN_SCALE), MAX_SCALE);
+      state.x = (rect.width - svgW * state.scale) / 2;
+      state.y = (rect.height - svgH * state.scale) / 2;
+      apply();
+    }
+
+    function zoomAt(clientX, clientY, factor){
+      const rect = panel.getBoundingClientRect();
+      const px = clientX - rect.left;
+      const py = clientY - rect.top;
+      const prevScale = state.scale;
+      const newScale = Math.min(Math.max(prevScale * factor, MIN_SCALE), MAX_SCALE);
+      state.x = px - (px - state.x) * (newScale / prevScale);
+      state.y = py - (py - state.y) * (newScale / prevScale);
+      state.scale = newScale;
+      apply();
+    }
+
+    fit();
+
+    panel.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+      zoomAt(e.clientX, e.clientY, factor);
+    }, { passive: false });
+
+    let dragging = false, startX = 0, startY = 0, origX = 0, origY = 0;
+    svg.addEventListener('mousedown', (e) => {
+      dragging = true;
+      startX = e.clientX; startY = e.clientY;
+      origX = state.x; origY = state.y;
+      e.preventDefault();
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!dragging) return;
+      state.x = origX + (e.clientX - startX);
+      state.y = origY + (e.clientY - startY);
+      apply();
+    });
+    window.addEventListener('mouseup', () => { dragging = false; });
+
+    function zoomAtCenter(factor){
+      const rect = panel.getBoundingClientRect();
+      zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, factor);
+    }
+    panel.querySelector('.zoom-in').addEventListener('click', () => zoomAtCenter(1.25));
+    panel.querySelector('.zoom-out').addEventListener('click', () => zoomAtCenter(1 / 1.25));
+    panel.querySelector('.zoom-reset').addEventListener('click', fit);
+
+    window.addEventListener('resize', fit);
+  }
+</script>
+
+</body>
+</html>

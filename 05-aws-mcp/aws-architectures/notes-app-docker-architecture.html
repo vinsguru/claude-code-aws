@@ -1,0 +1,832 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notes App AWS Architecture</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --bg:#f5f6f8;
+  --surface:#ffffff;
+  --surface-2:#eef0f4;
+  --border:#dbe0e7;
+  --text:#1a2130;
+  --text-muted:#5c6572;
+  --accent:#2f5fd6;
+  --accent-soft:#e8edfc;
+  --accent-2:#c97a2b;
+  --accent-2-soft:#f8ead9;
+  --accent-3:#2f8f6b;
+  --accent-3-soft:#e2f2ea;
+  --accent-4:#7a4fc2;
+  --accent-4-soft:#efe6fa;
+  --mono-bg:#eef0f4;
+  --shadow: 0 1px 2px rgba(20,24,32,0.06), 0 8px 24px rgba(20,24,32,0.04);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#12151b;
+    --surface:#1a1f28;
+    --surface-2:#20262f;
+    --border:#2c333e;
+    --text:#e7eaf0;
+    --text-muted:#9aa4b2;
+    --accent:#6f93ff;
+    --accent-soft:#232b41;
+    --accent-2:#e3a15a;
+    --accent-2-soft:#332a1e;
+    --accent-3:#5fc79a;
+    --accent-3-soft:#1c2e28;
+    --accent-4:#a883e8;
+    --accent-4-soft:#2a2338;
+    --mono-bg:#20262f;
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.25);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#12151b;
+  --surface:#1a1f28;
+  --surface-2:#20262f;
+  --border:#2c333e;
+  --text:#e7eaf0;
+  --text-muted:#9aa4b2;
+  --accent:#6f93ff;
+  --accent-soft:#232b41;
+  --accent-2:#e3a15a;
+  --accent-2-soft:#332a1e;
+  --accent-3:#5fc79a;
+  --accent-3-soft:#1c2e28;
+  --accent-4:#a883e8;
+  --accent-4-soft:#2a2338;
+  --mono-bg:#20262f;
+  --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.25);
+}
+
+*{box-sizing:border-box;}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  line-height:1.5;
+}
+.page{
+  max-width:1360px;
+  margin:0 auto;
+  padding:48px 24px 72px;
+  display:flex;
+  flex-direction:column;
+  gap:36px;
+}
+code, .mono{
+  font-family:'IBM Plex Mono', ui-monospace, Menlo, monospace;
+}
+
+header{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  border-bottom:1px solid var(--border);
+  padding-bottom:28px;
+}
+.eyebrow{
+  font-family:'IBM Plex Mono', monospace;
+  font-size:12px;
+  letter-spacing:0.08em;
+  text-transform:uppercase;
+  color:var(--accent);
+}
+h1{
+  font-size:30px;
+  font-weight:700;
+  margin:0;
+  text-wrap:balance;
+  letter-spacing:-0.01em;
+}
+.subtitle{
+  color:var(--text-muted);
+  font-size:15px;
+  max-width:62ch;
+}
+.stack-line{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  margin-top:4px;
+}
+.stack-line span{
+  font-family:'IBM Plex Mono', monospace;
+  font-size:12px;
+  background:var(--surface-2);
+  border:1px solid var(--border);
+  color:var(--text-muted);
+  padding:3px 9px;
+  border-radius:5px;
+}
+
+section h2{
+  font-size:13px;
+  font-weight:600;
+  text-transform:uppercase;
+  letter-spacing:0.07em;
+  color:var(--text-muted);
+  margin:0 0 14px 0;
+}
+
+.diagram-panel{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:12px;
+  box-shadow:var(--shadow);
+  padding:0;
+  position:relative;
+  height:min(72vh, 720px);
+  overflow:hidden;
+}
+.diagram-panel pre.mermaid{
+  margin:0;
+}
+.diagram-panel svg{
+  position:absolute;
+  top:0;
+  left:0;
+  transform-origin:0 0;
+  cursor:grab;
+  user-select:none;
+}
+.diagram-panel svg:active{cursor:grabbing;}
+
+.diagram-toolbar{
+  position:absolute;
+  top:14px;
+  right:14px;
+  z-index:2;
+  display:flex;
+  gap:6px;
+}
+.diagram-toolbar button{
+  width:32px;
+  height:32px;
+  border-radius:7px;
+  border:1px solid var(--border);
+  background:var(--surface);
+  color:var(--text);
+  font-family:'IBM Plex Mono', monospace;
+  font-size:16px;
+  line-height:1;
+  cursor:pointer;
+  box-shadow:var(--shadow);
+}
+.diagram-toolbar button:hover{background:var(--surface-2);}
+.diagram-toolbar button:focus-visible{outline:2px solid var(--accent); outline-offset:2px;}
+
+.diagram-hint{
+  position:absolute;
+  bottom:12px;
+  left:14px;
+  z-index:2;
+  font-size:11px;
+  color:var(--text-muted);
+  background:var(--surface);
+  border:1px solid var(--border);
+  padding:3px 9px;
+  border-radius:5px;
+}
+
+.groups{
+  display:flex;
+  flex-direction:column;
+  gap:28px;
+}
+.group-title{
+  font-size:14px;
+  font-weight:600;
+  margin:0 0 12px 0;
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.group-title .dot{
+  width:8px;
+  height:8px;
+  border-radius:2px;
+}
+.card-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill, minmax(280px, 1fr));
+  gap:12px;
+}
+.card{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-left:3px solid var(--card-accent, var(--accent));
+  border-radius:8px;
+  padding:14px 16px;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+}
+.card h3{
+  margin:0;
+  font-size:14px;
+  font-weight:600;
+  font-family:'IBM Plex Mono', monospace;
+}
+.card p{
+  margin:0;
+  font-size:13px;
+  color:var(--text-muted);
+}
+.card ul{
+  margin:0;
+  padding-left:18px;
+  font-size:13px;
+  color:var(--text-muted);
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+}
+.card b{
+  color:var(--text);
+  font-weight:500;
+}
+
+.diagrams{
+  display:flex;
+  flex-direction:column;
+  gap:28px;
+}
+
+.cost-lists{
+  display:grid;
+  grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));
+  gap:12px;
+  margin:0 0 20px 0;
+}
+
+.callout{
+  background:var(--surface-2);
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:16px 18px;
+  font-size:13.5px;
+  color:var(--text-muted);
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.callout b{color:var(--text);font-weight:600;}
+.callout ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;}
+
+.env-tables{
+  display:flex;
+  flex-direction:column;
+  gap:26px;
+}
+.env-table-title{
+  font-size:14px;
+  font-weight:600;
+  margin:0 0 10px 0;
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.env-table-title .dot{
+  width:8px;
+  height:8px;
+  border-radius:2px;
+}
+.table-wrap{
+  border:1px solid var(--border);
+  border-radius:10px;
+  overflow-x:auto;
+  background:var(--surface);
+  box-shadow:var(--shadow);
+}
+table.env-table{
+  width:100%;
+  border-collapse:collapse;
+  font-size:13px;
+}
+table.env-table th, table.env-table td{
+  padding:9px 14px;
+  border-bottom:1px solid var(--border);
+  text-align:left;
+  white-space:nowrap;
+}
+table.env-table th{
+  background:var(--surface-2);
+  color:var(--text-muted);
+  font-weight:600;
+  text-transform:uppercase;
+  font-size:10.5px;
+  letter-spacing:0.06em;
+}
+table.env-table tr:last-child td{border-bottom:none;}
+table.env-table td.num{text-align:right;font-family:'IBM Plex Mono', monospace;}
+table.env-table tr.total td{font-weight:600;background:var(--surface-2);}
+.cost-note{
+  margin:20px 0 0 0;
+  font-size:13.5px;
+  color:var(--text-muted);
+  max-width:110ch;
+}
+table.env-table td.mono{font-family:'IBM Plex Mono', monospace;}
+table.env-table td .badge{
+  font-family:'IBM Plex Mono', monospace;
+  font-size:11px;
+  padding:2px 8px;
+  border-radius:5px;
+  background:var(--accent-soft);
+  color:var(--accent);
+}
+table.env-table td .badge.secret{
+  background:var(--accent-2-soft);
+  color:var(--accent-2);
+}
+
+footer{
+  font-size:12px;
+  color:var(--text-muted);
+  text-align:center;
+  padding-top:8px;
+}
+</style>
+</head>
+<body>
+
+<div class="page">
+
+  <header>
+    <span class="eyebrow">AWS Architecture</span>
+    <h1>Notes App Architecture</h1>
+    <p class="subtitle">Private notes with CSV export by email. A static SPA and the API share one CloudFront domain, and the Dockerized backend and PostgreSQL run Multi-AZ in private subnets only.</p>
+    <div class="stack-line">
+      <span>CloudFront</span>
+      <span>S3</span>
+      <span>Application Load Balancer</span>
+      <span>ECS Fargate</span>
+      <span>RDS PostgreSQL</span>
+      <span>Amazon SES</span>
+    </div>
+  </header>
+
+  <section>
+    <h2>Architecture Diagrams</h2>
+    <div class="diagrams">
+
+      <div>
+        <p class="group-title">High-Level</p>
+        <div class="diagram-panel">
+          <div class="diagram-toolbar">
+            <button class="zoom-in" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+            <button class="zoom-out" type="button" aria-label="Zoom out" title="Zoom out">&minus;</button>
+            <button class="zoom-reset" type="button" aria-label="Reset zoom" title="Reset zoom">&#8634;</button>
+          </div>
+          <div class="diagram-hint">Scroll to zoom &middot; drag to pan</div>
+<pre class="mermaid">
+flowchart LR
+  U["User<br/>Browser"]
+  CF["Amazon CloudFront<br/>App entry point"]
+  FE["Amazon S3<br/>Frontend files"]
+  ALB["Application Load Balancer<br/>API traffic"]
+  APP["ECS Fargate<br/>Backend container"]
+  DB["RDS PostgreSQL<br/>Users and notes"]
+  EXP["Amazon S3<br/>CSV exports"]
+  SES["Amazon SES<br/>Export email"]
+
+  U -->|"load app"| CF
+  CF -->|"get files"| FE
+  U -->|"sign up, log in, manage notes"| CF
+  CF -->|"forward API calls"| ALB
+  ALB -->|"route"| APP
+  APP -->|"read / write"| DB
+  APP -->|"save CSV"| EXP
+  APP -->|"send link"| SES
+  SES -->|"email link"| U
+  U -->|"download CSV"| EXP
+</pre>
+        </div>
+      </div>
+
+      <div>
+        <p class="group-title">Edge</p>
+        <div class="diagram-panel">
+          <div class="diagram-toolbar">
+            <button class="zoom-in" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+            <button class="zoom-out" type="button" aria-label="Zoom out" title="Zoom out">&minus;</button>
+            <button class="zoom-reset" type="button" aria-label="Reset zoom" title="Reset zoom">&#8634;</button>
+          </div>
+          <div class="diagram-hint">Scroll to zoom &middot; drag to pan</div>
+<pre class="mermaid">
+flowchart LR
+  U["User<br/>Browser"]
+  CF["Amazon CloudFront<br/>app.example.com"]
+  FE["Amazon S3<br/>Frontend files"]
+  ALB["Application Load Balancer<br/>Internal, VPC origin"]
+  SES["Amazon SES<br/>Export email"]
+  EXP["Amazon S3<br/>CSV exports"]
+
+  U -->|"HTTPS"| CF
+  CF -->|"/* static files"| FE
+  CF -->|"/api/* calls"| ALB
+  SES -->|"email presigned link"| U
+  U -->|"download within 15 min"| EXP
+</pre>
+        </div>
+      </div>
+
+      <div>
+        <p class="group-title">Network</p>
+        <div class="diagram-panel">
+          <div class="diagram-toolbar">
+            <button class="zoom-in" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+            <button class="zoom-out" type="button" aria-label="Zoom out" title="Zoom out">&minus;</button>
+            <button class="zoom-reset" type="button" aria-label="Reset zoom" title="Reset zoom">&#8634;</button>
+          </div>
+          <div class="diagram-hint">Scroll to zoom &middot; drag to pan</div>
+<pre class="mermaid">
+flowchart LR
+  CF["Amazon CloudFront<br/>VPC origin"]
+  subgraph VPC["VPC"]
+    subgraph PRIV["Private subnets (us-east-1a, us-east-1b)"]
+      ALB["Application Load Balancer<br/>Internal"]
+      APP["ECS Fargate<br/>Backend tasks"]
+      DB["RDS PostgreSQL<br/>Multi-AZ"]
+    end
+    NAT["Regional NAT Gateway<br/>Outbound only"]
+  end
+  AWS["AWS service APIs<br/>SES, S3, Secrets Manager, CloudWatch Logs"]
+
+  CF -->|"private connection"| ALB
+  ALB -->|"forward"| APP
+  APP -->|"SQL"| DB
+  APP -->|"outbound calls"| NAT
+  NAT -->|"HTTPS"| AWS
+</pre>
+        </div>
+      </div>
+
+      <div>
+        <p class="group-title">Compute</p>
+        <div class="diagram-panel">
+          <div class="diagram-toolbar">
+            <button class="zoom-in" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+            <button class="zoom-out" type="button" aria-label="Zoom out" title="Zoom out">&minus;</button>
+            <button class="zoom-reset" type="button" aria-label="Reset zoom" title="Reset zoom">&#8634;</button>
+          </div>
+          <div class="diagram-hint">Scroll to zoom &middot; drag to pan</div>
+<pre class="mermaid">
+flowchart LR
+  ALB["Application Load Balancer<br/>API traffic"]
+  APP["ECS Fargate service<br/>Backend container"]
+  SM["Secrets Manager<br/>DB password"]
+  DB["RDS PostgreSQL<br/>Users and notes"]
+  EXP["Amazon S3<br/>CSV exports"]
+  SES["Amazon SES<br/>Export email"]
+  CWL["CloudWatch Logs<br/>Container logs"]
+
+  ALB -->|"forward API calls"| APP
+  SM -->|"inject at start"| APP
+  APP -->|"query user's notes"| DB
+  APP -->|"put CSV, sign link"| EXP
+  APP -->|"send email"| SES
+  APP -->|"write logs"| CWL
+</pre>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <section>
+    <h2>Component Notes</h2>
+    <div class="groups">
+
+      <div>
+        <p class="group-title"><span class="dot" style="background:var(--accent)"></span>Edge</p>
+        <div class="card-grid">
+          <div class="card" style="--card-accent:var(--accent)">
+            <h3>Amazon CloudFront</h3>
+            <ul>
+              <li>One custom domain (<code>app.example.com</code>) serves the SPA and the API, so no CORS is needed.</li>
+              <li>Routes <code>/*</code> to the frontend bucket and <code>/api/*</code> to the internal ALB over a VPC origin.</li>
+              <li>HTTPS only, with a TLS certificate from ACM. API paths are never cached.</li>
+              <li>It's the only way into the app. The ALB has no public address.</li>
+            </ul>
+          </div>
+          <div class="card" style="--card-accent:var(--accent)">
+            <h3>S3 Frontend Bucket</h3>
+            <ul>
+              <li>The standard, cheapest way to host a static single-page app behind CloudFront.</li>
+              <li>Block Public Access is on. Only CloudFront can read it, through Origin Access Control.</li>
+              <li>Encrypted at rest with SSE-S3.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <p class="group-title"><span class="dot" style="background:var(--accent-2)"></span>Network</p>
+        <div class="card-grid">
+          <div class="card" style="--card-accent:var(--accent-2)">
+            <h3>VPC (Private Subnets Only)</h3>
+            <ul>
+              <li>Two private subnets, in us-east-1a and us-east-1b. Every workload runs here.</li>
+              <li>No public subnets. The VPC has an internet gateway only because VPC origins and the regional NAT gateway need one.</li>
+              <li>Security groups chain CloudFront's prefix list to the ALB, the ALB to the tasks, and the tasks to RDS on port 5432.</li>
+            </ul>
+          </div>
+          <div class="card" style="--card-accent:var(--accent-2)">
+            <h3>Application Load Balancer</h3>
+            <ul>
+              <li>Internal ALB, used as a CloudFront VPC origin. It spreads requests across tasks in both AZs.</li>
+              <li>HTTPS listener with an ACM certificate, so traffic is encrypted all the way to the container.</li>
+              <li>Health checks replace unhealthy tasks automatically.</li>
+            </ul>
+          </div>
+          <div class="card" style="--card-accent:var(--accent-2)">
+            <h3>Regional NAT Gateway</h3>
+            <ul>
+              <li>Lets tasks make outbound calls to SES, S3, Secrets Manager, ECR, and Logs. One gateway covers both AZs.</li>
+              <li>Needs no public subnet, and nothing on the internet can start a connection inward.</li>
+              <li>Simpler than separate VPC endpoints for each of the five services, and the cost is about the same.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <p class="group-title"><span class="dot" style="background:var(--accent-3)"></span>Compute</p>
+        <div class="card-grid">
+          <div class="card" style="--card-accent:var(--accent-3)">
+            <h3>ECS Fargate Service</h3>
+            <ul>
+              <li>Runs the Docker backend without servers to manage. Two ARM (Graviton) tasks, one in each AZ.</li>
+              <li>Handles sign-up and login: password hashes (bcrypt/Argon2) live in PostgreSQL, and the backend issues short-lived session tokens.</li>
+              <li>Every notes query filters on the user ID from the session token, so users never see each other's notes.</li>
+              <li>The task role can only put and get objects in the exports bucket and send email from <code>SENDER_EMAIL</code>.</li>
+            </ul>
+          </div>
+          <div class="card" style="--card-accent:var(--accent-3)">
+            <h3>CSV Export Flow</h3>
+            <ul>
+              <li>The backend builds the user's CSV (about 1 MB) in one request, uploads it to S3, and signs a 15-minute GET URL. No queue or worker needed.</li>
+              <li>The URL lasts 15 minutes at most. It can expire sooner if the task's role credentials rotate first.</li>
+              <li>Object keys are random UUIDs under the user's ID, so links can't be guessed.</li>
+            </ul>
+          </div>
+          <div class="card" style="--card-accent:var(--accent-3)">
+            <h3>Amazon SES</h3>
+            <ul>
+              <li>AWS's managed email sending. Sends the export link from <code>SENDER_EMAIL</code>.</li>
+              <li>The sender domain is verified, with DKIM, SPF, and DMARC set up. The account must leave the SES sandbox before launch.</li>
+            </ul>
+          </div>
+          <div class="card" style="--card-accent:var(--accent-3)">
+            <h3>Secrets Manager</h3>
+            <ul>
+              <li>Stores <code>DB_PASSWORD</code>, as the requirements ask. ECS injects it as an environment variable when the task starts.</li>
+              <li>Only the task execution role can read the secret. It's encrypted with KMS and never appears in the task definition.</li>
+            </ul>
+          </div>
+          <div class="card" style="--card-accent:var(--accent-3)">
+            <h3>CloudWatch Logs</h3>
+            <ul>
+              <li>The standard <code>awslogs</code> driver for container output, kept for 30 days.</li>
+              <li>The app logs no note content or passwords.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <p class="group-title"><span class="dot" style="background:var(--accent-4)"></span>Data</p>
+        <div class="card-grid">
+          <div class="card" style="--card-accent:var(--accent-4)">
+            <h3>RDS for PostgreSQL</h3>
+            <ul>
+              <li>Managed relational database for users and notes. It's Multi-AZ, with automatic failover to a standby.</li>
+              <li>The smallest Graviton class handles the steady load of 10,000 daily users.</li>
+              <li>Runs in the private subnets with no public access. Storage and backups are encrypted with KMS, and connections require TLS.</li>
+              <li>Automated backups are kept for 7 days.</li>
+            </ul>
+          </div>
+          <div class="card" style="--card-accent:var(--accent-4)">
+            <h3>S3 Exports Bucket</h3>
+            <ul>
+              <li>Holds CSV exports only long enough to download them. A lifecycle rule deletes objects after 1 day.</li>
+              <li>Block Public Access is on, and objects are encrypted with SSE-S3. The only way in is a presigned URL.</li>
+              <li>The bucket policy denies requests that don't use TLS.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <section>
+    <h2>Cost</h2>
+    <div class="cost-lists">
+      <div class="callout">
+        <b>Assumptions</b>
+        <ul>
+          <li>US East (N. Virginia), us-east-1</li>
+          <li>On-demand prices</li>
+          <li>730 hours per month</li>
+          <li>No Free Tier</li>
+        </ul>
+      </div>
+      <div class="callout">
+        <b>Traffic (per month)</b>
+        <ul>
+          <li>10,000 users, each visiting daily (300,000 visits)</li>
+          <li>10 million notes stored (20 GB database storage)</li>
+          <li>3 million API requests (30 GB)</li>
+          <li>1 million static file requests (60 GB)</li>
+          <li>3,000 CSV exports and emails (3 GB downloaded)</li>
+          <li>5 GB outbound through NAT</li>
+          <li>1 GB container logs</li>
+        </ul>
+      </div>
+    </div>
+    <div class="env-tables">
+
+      <div>
+        <p class="env-table-title"><span class="dot" style="background:var(--accent)"></span>Always-On (per month)</p>
+        <div class="table-wrap">
+          <table class="env-table">
+            <thead>
+              <tr><th>Component</th><th>Monthly Cost (USD)</th><th>Based On</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Regional NAT Gateway</td><td class="num">$73</td><td>2 AZs and 2 public IPs, 730 hours; 5 GB outbound through NAT</td></tr>
+              <tr><td>RDS for PostgreSQL</td><td class="num">$28</td><td>db.t4g.micro Multi-AZ, 730 hours; 20 GB database storage</td></tr>
+              <tr><td>Application Load Balancer</td><td class="num">$17</td><td>1 ALB, 730 hours; 3 million API requests</td></tr>
+              <tr><td>ECS Fargate</td><td class="num">$15</td><td>2 ARM tasks (0.25 vCPU, 0.5 GB), 730 hours; 1 GB container logs</td></tr>
+              <tr><td>Secrets Manager</td><td class="num">&lt; $1</td><td>1 secret</td></tr>
+              <tr class="total"><td>Total</td><td class="num">$134</td><td></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div>
+        <p class="env-table-title"><span class="dot" style="background:var(--accent-2)"></span>Usage-Based</p>
+        <div class="table-wrap">
+          <table class="env-table">
+            <thead>
+              <tr><th>Component</th><th>Monthly Cost (USD)</th><th>Based On</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Amazon CloudFront</td><td class="num">$12</td><td>4 million requests (3 million API + 1 million static), 90 GB</td></tr>
+              <tr><td>S3 Exports Bucket</td><td class="num">&lt; $1</td><td>3,000 CSV exports (3 GB downloaded)</td></tr>
+              <tr><td>Amazon SES</td><td class="num">&lt; $1</td><td>3,000 emails</td></tr>
+              <tr><td>S3 Frontend Bucket</td><td class="num">&lt; $1</td><td>1 million static file requests, mostly served from the CloudFront cache</td></tr>
+              <tr class="total"><td>Total</td><td class="num">$12</td><td></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+    <p class="cost-note">Not included: the domain registration, the Route 53 hosted zone and DNS queries, and ACM public certificates (free).</p>
+  </section>
+
+  <section>
+    <h2>Environment Variables and Secrets</h2>
+    <div class="env-tables">
+
+      <div>
+        <p class="env-table-title"><span class="dot" style="background:var(--accent)"></span>Backend Container (ECS Fargate)</p>
+        <div class="table-wrap">
+          <table class="env-table">
+            <thead>
+              <tr><th>Name</th><th>Type</th><th>Value / Secret Reference</th></tr>
+            </thead>
+            <tbody>
+              <tr><td class="mono">DB_HOST</td><td><span class="badge">environment</span></td><td class="mono">&lt;RDS endpoint&gt;.us-east-1.rds.amazonaws.com</td></tr>
+              <tr><td class="mono">DB_PORT</td><td><span class="badge">environment</span></td><td class="mono">5432</td></tr>
+              <tr><td class="mono">DB_NAME</td><td><span class="badge">environment</span></td><td class="mono">notes</td></tr>
+              <tr><td class="mono">DB_USER</td><td><span class="badge">environment</span></td><td class="mono">notes_app</td></tr>
+              <tr><td class="mono">DB_PASSWORD</td><td><span class="badge secret">secret</span></td><td class="mono">notes-app/db → password</td></tr>
+              <tr><td class="mono">SENDER_EMAIL</td><td><span class="badge">environment</span></td><td class="mono">no-reply@example.com</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div>
+        <p class="env-table-title"><span class="dot" style="background:var(--accent-2)"></span>Secrets (Secrets Manager)</p>
+        <div class="table-wrap">
+          <table class="env-table">
+            <thead>
+              <tr><th>Secret Name</th><th>Format</th><th>Keys</th></tr>
+            </thead>
+            <tbody>
+              <tr><td class="mono">notes-app/db</td><td>JSON</td><td class="mono">password</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <footer>Notes App · CloudFront + S3 SPA, Fargate API, and Multi-AZ RDS PostgreSQL in private subnets</footer>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+  mermaid.initialize({
+    startOnLoad: false,
+    theme: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'default'
+  });
+
+  (async function renderDiagrams(){
+    await mermaid.run({ querySelector: '.mermaid' });
+    document.querySelectorAll('.diagram-panel').forEach(setupPanel);
+  })();
+
+  function setupPanel(panel){
+    const svg = panel.querySelector('svg');
+    if (!svg) return;
+
+    svg.removeAttribute('height');
+    svg.style.maxWidth = 'none';
+
+    const vb = svg.viewBox && svg.viewBox.baseVal;
+    const box = svg.getBBox();
+    const svgW = (vb && vb.width) || box.width;
+    const svgH = (vb && vb.height) || box.height;
+    svg.setAttribute('width', svgW);
+    svg.setAttribute('height', svgH);
+
+    const state = { scale: 1, x: 0, y: 0 };
+    const MIN_SCALE = 0.3;
+    const MAX_SCALE = 6;
+
+    function apply(){
+      svg.style.transform = `translate(${state.x}px, ${state.y}px) scale(${state.scale})`;
+    }
+
+    function fit(){
+      const rect = panel.getBoundingClientRect();
+      const scale = Math.min(rect.width / svgW, rect.height / svgH) * 0.92;
+      state.scale = Math.min(Math.max(scale, MIN_SCALE), MAX_SCALE);
+      state.x = (rect.width - svgW * state.scale) / 2;
+      state.y = (rect.height - svgH * state.scale) / 2;
+      apply();
+    }
+
+    function zoomAt(clientX, clientY, factor){
+      const rect = panel.getBoundingClientRect();
+      const px = clientX - rect.left;
+      const py = clientY - rect.top;
+      const prevScale = state.scale;
+      const newScale = Math.min(Math.max(prevScale * factor, MIN_SCALE), MAX_SCALE);
+      state.x = px - (px - state.x) * (newScale / prevScale);
+      state.y = py - (py - state.y) * (newScale / prevScale);
+      state.scale = newScale;
+      apply();
+    }
+
+    fit();
+
+    panel.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+      zoomAt(e.clientX, e.clientY, factor);
+    }, { passive: false });
+
+    let dragging = false, startX = 0, startY = 0, origX = 0, origY = 0;
+    svg.addEventListener('mousedown', (e) => {
+      dragging = true;
+      startX = e.clientX; startY = e.clientY;
+      origX = state.x; origY = state.y;
+      e.preventDefault();
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!dragging) return;
+      state.x = origX + (e.clientX - startX);
+      state.y = origY + (e.clientY - startY);
+      apply();
+    });
+    window.addEventListener('mouseup', () => { dragging = false; });
+
+    function zoomAtCenter(factor){
+      const rect = panel.getBoundingClientRect();
+      zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, factor);
+    }
+    panel.querySelector('.zoom-in').addEventListener('click', () => zoomAtCenter(1.25));
+    panel.querySelector('.zoom-out').addEventListener('click', () => zoomAtCenter(1 / 1.25));
+    panel.querySelector('.zoom-reset').addEventListener('click', fit);
+
+    window.addEventListener('resize', fit);
+  }
+</script>
+
+</body>
+</html>

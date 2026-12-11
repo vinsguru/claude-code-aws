@@ -1,0 +1,1 @@
+I want to host a web app where users sign up, log in, and create, view, and delete their own private text notes. Users must never see each other's notes. Traffic is low and comes in bursts.

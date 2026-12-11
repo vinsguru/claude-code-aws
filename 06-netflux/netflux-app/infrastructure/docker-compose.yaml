@@ -1,0 +1,106 @@
+services:
+  postgres:
+    image: postgres:latest
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    volumes:
+      - ./postgres:/docker-entrypoint-initdb.d
+
+  # Build the jars one by one, so the builds don't write to the shared Maven cache at the same time
+  movie-service-build:
+    image: public.ecr.aws/docker/library/maven:3.9-eclipse-temurin-25
+    working_dir: /build
+    volumes:
+      - ../movie-service:/build
+      - maven-cache:/root/.m2
+    command: mvn -B clean package -DskipTests
+
+  user-service-build:
+    image: public.ecr.aws/docker/library/maven:3.9-eclipse-temurin-25
+    working_dir: /build
+    depends_on:
+      movie-service-build:
+        condition: service_completed_successfully
+    volumes:
+      - ../user-service:/build
+      - maven-cache:/root/.m2
+    command: mvn -B clean package -DskipTests
+
+  recommendation-service-build:
+    image: public.ecr.aws/docker/library/maven:3.9-eclipse-temurin-25
+    working_dir: /build
+    depends_on:
+      user-service-build:
+        condition: service_completed_successfully
+    volumes:
+      - ../recommendation-service:/build
+      - maven-cache:/root/.m2
+    command: mvn -B clean package -DskipTests
+
+  movie-service:
+    image: public.ecr.aws/docker/library/eclipse-temurin:25-jre
+    depends_on:
+      movie-service-build:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_started
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/movie_db
+      - SPRING_DATASOURCE_USERNAME=movie_db_user
+      - SPRING_DATASOURCE_PASSWORD=movie_db_password
+    volumes:
+      - ../movie-service/target:/jar
+    command: sh -c "java -jar /jar/*.jar"
+    restart: on-failure
+
+  user-service:
+    image: public.ecr.aws/docker/library/eclipse-temurin:25-jre
+    depends_on:
+      user-service-build:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_started
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/user_db
+      - SPRING_DATASOURCE_USERNAME=user_db_user
+      - SPRING_DATASOURCE_PASSWORD=user_db_password
+      - RSA_PRIVATEKEY=file:/app/private.pem
+      - RSA_KEYID=netflux-local-key
+      - APP_JWT_ISSUER=http://localhost:8080
+      - APP_JWT_AUDIENCE=netflux
+    volumes:
+      - ../user-service/target:/jar
+      - "./auth/private.pem:/app/private.pem"
+    command: sh -c "java -jar /jar/*.jar"
+    restart: on-failure
+
+  recommendation-service:
+    image: public.ecr.aws/docker/library/eclipse-temurin:25-jre
+    depends_on:
+      recommendation-service-build:
+        condition: service_completed_successfully
+    environment:
+      - APP_USERSERVICE_BASEURL=http://user-service:8080
+      - APP_MOVIESERVICE_BASEURL=http://movie-service:8080
+    volumes:
+      - ../recommendation-service/target:/jar
+    command: sh -c "java -jar /jar/*.jar"
+    restart: on-failure
+
+  api-gateway:
+    image: openresty/openresty:alpine
+    depends_on:
+      - user-service
+      - movie-service
+      - recommendation-service
+    ports:
+      - "80:80"
+    volumes:
+      - "./nginx/conf/nginx.conf:/usr/local/openresty/nginx/conf/nginx.conf"
+      - "../frontend:/usr/local/openresty/nginx/html"
+      - "./nginx/scripts/jwt.lua:/etc/nginx/validate_jwt.lua"
+      - "./auth/public.pem:/etc/nginx/certs/public.pem"
+
+volumes:
+  maven-cache:

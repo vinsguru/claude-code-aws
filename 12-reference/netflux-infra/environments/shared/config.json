@@ -1,0 +1,47 @@
+{
+  "environment": "shared",
+  "account": "111122223333",
+  "region": "us-west-2",
+  "registry": {
+    "stackId": "RegistryShared",
+    "pullAccounts": ["111122223333"],
+    "repositories": [
+      {
+        "constructId": "NetfluxMovieRepo",
+        "repositoryName": "netflux/movie-service"
+      },
+      {
+        "constructId": "NetfluxUserRepo",
+        "repositoryName": "netflux/user-service"
+      },
+      {
+        "constructId": "NetfluxRecommendationRepo",
+        "repositoryName": "netflux/recommendation-service"
+      }
+    ]
+  },
+  "observability": {
+    "stackId": "ObservabilityShared",
+    "discoveryConstructId": "NetfluxDiscovery",
+    "samplingRuleWildcard": "*",
+    "samplingRuleVersion": 1,
+    "samplingRules": [
+      {
+        "constructId": "NetfluxHealthSampling",
+        "ruleName": "NetfluxSharedHealthSampling",
+        "priority": 100,
+        "urlPath": "/health",
+        "fixedRate": 0.0,
+        "reservoirSize": 0
+      },
+      {
+        "constructId": "NetfluxRequestSampling",
+        "ruleName": "NetfluxSharedRequestSampling",
+        "priority": 200,
+        "urlPath": "/api/*",
+        "fixedRate": 1.0,
+        "reservoirSize": 0
+      }
+    ]
+  }
+}

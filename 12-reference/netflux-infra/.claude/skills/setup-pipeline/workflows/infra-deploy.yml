@@ -1,0 +1,61 @@
+# Template: infra deploy on merge.
+# Repeat the deploy job once per environment.
+# A push deploys dev. A manual run deploys the environment it names.
+# Keep the shared stacks step only in the dev job.
+
+name: Infra Deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "environments/**"
+      - "pom.xml"
+      - "cdk.json"
+      - ".github/workflows/infra-*.yml"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to deploy
+        type: choice
+        options: [__ENVIRONMENTS__]
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  # ---- Deploy job: repeat per environment ----
+  deploy-__ENV__:
+    # dev job: github.event_name == 'push' || inputs.environment == 'dev'
+    # Other jobs: inputs.environment == '__ENV__'
+    if: __RUN_CONDITION__
+    runs-on: ubuntu-latest
+    environment: __ENV__
+    concurrency:
+      group: infra-deploy-__ENV__
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "__JAVA_VERSION__"
+          cache: maven
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: __INFRA_ROLE_ARN__
+          aws-region: __REGION__
+
+      - name: Deploy shared stacks
+        run: npx --yes aws-cdk@__CDK_CLI_VERSION__ deploy --all -c env=shared --require-approval never
+
+      - name: Deploy __ENV__ stacks
+        run: npx --yes aws-cdk@__CDK_CLI_VERSION__ deploy --all -c env=__ENV__ --require-approval never
+  # ---- End deploy job ----

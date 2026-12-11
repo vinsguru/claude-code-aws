@@ -1,0 +1,545 @@
+{
+  "environment": "dev",
+  "account": "111122223333",
+  "region": "us-west-2",
+  "logRetention": "ONE_WEEK",
+  "lambdaRuntime": "nodejs24.x",
+  "bootstrapVersionParameter": "/cdk-bootstrap/hnb659fds/version",
+  "github": {
+    "oidcProviderArn": "arn:aws:iam::111122223333:oidc-provider/token.actions.githubusercontent.com",
+    "oidcAudience": "sts.amazonaws.com",
+    "oidcSubject": "repo:<owner>@<owner-id>/netflux-app@<app-repo-id>:environment:dev"
+  },
+  "network": {
+    "stackId": "NetworkDev",
+    "vpcConstructId": "NetfluxVpc",
+    "vpcName": "NetfluxDevVpc",
+    "cidr": "10.0.0.0/16",
+    "availabilityZones": ["us-west-2a", "us-west-2b"],
+    "subnetCidrMask": 24,
+    "publicSubnetName": "Public",
+    "appSubnetName": "App",
+    "dbSubnetName": "Db",
+    "vpcLinkSecurityGroupConstructId": "NetfluxVpcLinkSg",
+    "vpcLinkSecurityGroupName": "NetfluxDevVpcLinkSg",
+    "vpcIdParameter": {
+      "constructId": "NetfluxVpcIdParam",
+      "name": "/dev/netflux/network/config/vpc-id"
+    },
+    "appSubnetIdParameters": [
+      {
+        "constructId": "NetfluxAppSubnetAParam",
+        "name": "/dev/netflux/network/config/app-subnet-a-id"
+      },
+      {
+        "constructId": "NetfluxAppSubnetBParam",
+        "name": "/dev/netflux/network/config/app-subnet-b-id"
+      }
+    ]
+  },
+  "nat": {
+    "stackId": "NatDev",
+    "eipConstructId": "NetfluxNatEip",
+    "eipName": "NetfluxDevNatEip",
+    "gatewayConstructId": "NetfluxNat",
+    "gatewayName": "NetfluxDevNat",
+    "destinationCidr": "0.0.0.0/0",
+    "routeConstructIds": ["NetfluxNatRouteA", "NetfluxNatRouteB"]
+  },
+  "auth": {
+    "stackId": "AuthDev",
+    "audience": "netflux",
+    "jwksBucketConstructId": "NetfluxJwks",
+    "jwksDistributionConstructId": "NetfluxJwksCdn",
+    "jwksDistributionComment": "NetfluxDevJwks",
+    "signingKeySecretConstructId": "NetfluxSigningKey",
+    "signingKeySecretNamePrefix": "/dev/netflux/user-service/secrets/signing-key",
+    "keyFunction": {
+      "functionConstructId": "NetfluxSigningKeyFn",
+      "functionName": "NetfluxDevSigningKeyFn",
+      "logsConstructId": "NetfluxSigningKeyLogs",
+      "logGroupName": "NetfluxDevSigningKeyLogs",
+      "providerConstructId": "NetfluxSigningKeyProvider",
+      "providerFunctionName": "NetfluxDevSigningKeyProvider",
+      "providerLogsConstructId": "NetfluxSigningKeyProviderLogs",
+      "providerLogGroupName": "NetfluxDevSigningKeyProviderLogs",
+      "resourceConstructId": "NetfluxSigningKeyInit",
+      "timeoutSeconds": 60,
+      "memoryMiB": 256
+    },
+    "issuerParameter": {
+      "constructId": "NetfluxJwtIssuerParam",
+      "name": "/dev/netflux/auth/config/jwt-issuer"
+    },
+    "audienceParameter": {
+      "constructId": "NetfluxJwtAudienceParam",
+      "name": "/dev/netflux/auth/config/jwt-audience"
+    },
+    "signingKeySecretArnParameter": {
+      "constructId": "NetfluxSigningKeyArnParam",
+      "name": "/dev/netflux/auth/config/signing-key-secret-arn"
+    }
+  },
+  "database": {
+    "stackId": "DataDev",
+    "instanceConstructId": "NetfluxDb",
+    "instanceIdentifier": "NetfluxDevDb",
+    "instanceType": "t4g.micro",
+    "engineFullVersion": "18.6",
+    "engineMajorVersion": "18",
+    "allocatedStorageGb": 20,
+    "port": 5432,
+    "masterUsername": "netflux_admin",
+    "credentialsSecretConstructId": "NetfluxDbCred",
+    "credentialsSecretNamePrefix": "/dev/netflux/rds/secrets/master",
+    "securityGroupConstructId": "NetfluxDbSg",
+    "securityGroupName": "NetfluxDevDbSg",
+    "subnetGroupConstructId": "NetfluxDbSubnets",
+    "subnetGroupName": "NetfluxDevDbSubnets",
+    "maintenanceDatabase": "postgres",
+    "caCertsPath": "/var/runtime/ca-cert.pem",
+    "setup": {
+      "functionConstructId": "NetfluxDbSetupFn",
+      "functionName": "NetfluxDevDbSetupFn",
+      "securityGroupConstructId": "NetfluxDbSetupSg",
+      "securityGroupName": "NetfluxDevDbSetupSg",
+      "logsConstructId": "NetfluxDbSetupLogs",
+      "logGroupName": "NetfluxDevDbSetupLogs",
+      "providerConstructId": "NetfluxDbSetupProvider",
+      "providerFunctionName": "NetfluxDevDbSetupProvider",
+      "providerLogsConstructId": "NetfluxDbSetupProviderLogs",
+      "providerLogGroupName": "NetfluxDevDbSetupProviderLogs",
+      "resourceConstructId": "NetfluxDbSetup",
+      "timeoutSeconds": 120,
+      "memoryMiB": 256
+    },
+    "serviceDatabases": [
+      {
+        "component": "movie-service",
+        "databaseName": "movie_db",
+        "username": "movie_user",
+        "secretConstructId": "NetfluxMovieDbCred",
+        "secretNamePrefix": "/dev/netflux/movie-service/secrets/db-credentials",
+        "secretArnParameter": {
+          "constructId": "NetfluxMovieDbCredArnParam",
+          "name": "/dev/netflux/movie-service/config/db-secret-arn"
+        }
+      },
+      {
+        "component": "user-service",
+        "databaseName": "user_db",
+        "username": "user_user",
+        "secretConstructId": "NetfluxUserDbCred",
+        "secretNamePrefix": "/dev/netflux/user-service/secrets/db-credentials",
+        "secretArnParameter": {
+          "constructId": "NetfluxUserDbCredArnParam",
+          "name": "/dev/netflux/user-service/config/db-secret-arn"
+        }
+      }
+    ]
+  },
+  "compute": {
+    "stackId": "ComputeDev",
+    "clusterConstructId": "NetfluxCluster",
+    "clusterName": "NetfluxDevCluster",
+    "namespaceConstructId": "NetfluxNamespace",
+    "namespaceName": "dev.internal",
+    "clusterNameParameter": {
+      "constructId": "NetfluxClusterNameParam",
+      "name": "/dev/netflux/compute/config/cluster-name"
+    },
+    "clusterArnParameter": {
+      "constructId": "NetfluxClusterArnParam",
+      "name": "/dev/netflux/compute/config/cluster-arn"
+    },
+    "namespaceIdParameter": {
+      "constructId": "NetfluxNamespaceIdParam",
+      "name": "/dev/netflux/compute/config/namespace-id"
+    },
+    "namespaceArnParameter": {
+      "constructId": "NetfluxNamespaceArnParam",
+      "name": "/dev/netflux/compute/config/namespace-arn"
+    },
+    "namespaceNameParameter": {
+      "constructId": "NetfluxNamespaceNameParam",
+      "name": "/dev/netflux/compute/config/namespace-name"
+    },
+    "serviceUrlParameters": [
+      {
+        "constructId": "NetfluxMovieUrlParam",
+        "name": "/dev/netflux/movie-service/config/base-url",
+        "value": "http://movie-service.dev.internal:8080"
+      },
+      {
+        "constructId": "NetfluxUserUrlParam",
+        "name": "/dev/netflux/user-service/config/base-url",
+        "value": "http://user-service.dev.internal:8080"
+      }
+    ]
+  },
+  "api": {
+    "stackId": "ApiDev",
+    "apiConstructId": "NetfluxApi",
+    "apiName": "NetfluxDevApi",
+    "defaultStageConstructId": "DefaultStage",
+    "defaultStageName": "$default",
+    "accessLogsConstructId": "NetfluxApiAccessLogs",
+    "accessLogGroupName": "NetfluxDevApiAccessLogs",
+    "accessLogFields": {
+      "requestId": "$context.requestId",
+      "requestTime": "$context.requestTime",
+      "sourceIp": "$context.identity.sourceIp",
+      "httpMethod": "$context.httpMethod",
+      "routeKey": "$context.routeKey",
+      "status": "$context.status",
+      "responseLatency": "$context.responseLatency",
+      "integrationStatus": "$context.integrationStatus",
+      "integrationErrorMessage": "$context.integrationErrorMessage",
+      "authorizerError": "$context.authorizer.error"
+    },
+    "vpcLinkConstructId": "NetfluxVpcLink",
+    "vpcLinkName": "NetfluxDevVpcLink",
+    "authorizerConstructId": "NetfluxJwtAuth",
+    "authorizerName": "NetfluxDevJwtAuth",
+    "userIdHeader": "X-User-Id",
+    "userIdClaimVariable": "authorizer.claims.sub"
+  },
+  "edge": {
+    "stackId": "EdgeDev",
+    "siteBucketConstructId": "NetfluxSite",
+    "distributionConstructId": "NetfluxSiteCdn",
+    "distributionComment": "NetfluxDevSite",
+    "defaultRootObject": "index.html",
+    "apiPathPattern": "/api/*",
+    "releaseRoleConstructId": "NetfluxSiteRelease",
+    "releaseRoleName": "NetfluxDevSiteRelease",
+    "bucketOutputId": "SiteBucketName",
+    "distributionOutputId": "SiteDistributionId",
+    "domainOutputId": "SiteDomainName"
+  },
+  "observability": {
+    "stackId": "ObservabilityDev",
+    "overviewDashboardConstructId": "NetfluxOverview",
+    "overviewDashboardName": "NetfluxDevOverview",
+    "applicationSignalsNamespace": "ApplicationSignals",
+    "ecsNamespace": "AWS/ECS",
+    "periodSeconds": 60,
+    "instrumentation": {
+      "volumeName": "opentelemetry-auto-instrumentation",
+      "mountPath": "/otel-auto-instrumentation",
+      "initContainerName": "adot-init",
+      "initImage": "public.ecr.aws/aws-observability/adot-autoinstrumentation-java:v2.33.0",
+      "initCommand": ["cp", "/javaagent.jar", "/otel-auto-instrumentation/javaagent.jar"],
+      "initLogStreamPrefix": "adot-init",
+      "agentContainerName": "cloudwatch-agent",
+      "agentImage": "public.ecr.aws/cloudwatch-agent/cloudwatch-agent:1.300075.0b2061",
+      "agentConfigVariable": "CW_CONFIG_CONTENT",
+      "agentManagedPolicy": "CloudWatchAgentServerPolicy",
+      "resourceAttributesVariable": "OTEL_RESOURCE_ATTRIBUTES",
+      "environment": {
+        "JAVA_TOOL_OPTIONS": "-javaagent:/otel-auto-instrumentation/javaagent.jar",
+        "OTEL_AWS_APPLICATION_SIGNALS_ENABLED": "true",
+        "OTEL_AWS_APPLICATION_SIGNALS_RUNTIME_ENABLED": "true",
+        "OTEL_AWS_APPLICATION_SIGNALS_EXPORTER_ENDPOINT": "http://localhost:4316/v1/metrics",
+        "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": "http://localhost:4316/v1/traces",
+        "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
+        "OTEL_METRICS_EXPORTER": "none",
+        "OTEL_LOGS_EXPORTER": "none",
+        "OTEL_TRACES_SAMPLER": "xray",
+        "OTEL_PROPAGATORS": "tracecontext,baggage,b3,xray"
+      }
+    }
+  },
+  "services": [
+    {
+      "name": "movie-service",
+      "stackId": "MovieDev",
+      "repositoryArn": "arn:aws:ecr:us-west-2:111122223333:repository/netflux/movie-service",
+      "imageTagParameterId": "MovieImageTag",
+      "imageTagNone": "none",
+      "conditionConstructId": "NetfluxMovieNoImage",
+      "cpu": 512,
+      "memoryMiB": 1024,
+      "containerPort": 8080,
+      "stopTimeoutSeconds": 30,
+      "callers": ["recommendation-service"],
+      "health": {
+        "path": "/health",
+        "intervalSeconds": 30,
+        "timeoutSeconds": 5,
+        "retries": 3,
+        "startPeriodSeconds": 90
+      },
+      "scaling": {
+        "minCapacity": 1,
+        "maxCapacity": 2,
+        "cpuTargetPercent": 70,
+        "policyConstructId": "NetfluxMovieCpuScaling"
+      },
+      "dnsTtlSeconds": 10,
+      "securityGroupConstructId": "NetfluxMovieSg",
+      "securityGroupName": "NetfluxDevMovieSg",
+      "securityGroupIdParameter": {
+        "constructId": "NetfluxMovieSgIdParam",
+        "name": "/dev/netflux/movie-service/config/security-group-id"
+      },
+      "importedSecurityGroupConstructId": "NetfluxMovieSgRef",
+      "importedVpcConstructId": "NetfluxMovieVpcRef",
+      "importedClusterConstructId": "NetfluxMovieClusterRef",
+      "importedNamespaceConstructId": "NetfluxMovieNamespaceRef",
+      "importedRepositoryConstructId": "NetfluxMovieRepoRef",
+      "importedSubnetConstructIds": ["NetfluxMovieSubnetARef", "NetfluxMovieSubnetBRef"],
+      "taskConstructId": "NetfluxMovieTask",
+      "taskFamily": "NetfluxDevMovieTask",
+      "containerConstructId": "NetfluxMovieContainer",
+      "containerName": "movie-service",
+      "serviceConstructId": "NetfluxMovieSvc",
+      "serviceName": "NetfluxDevMovieSvc",
+      "discoveryConstructId": "NetfluxMovieDns",
+      "discoveryArnParameter": {
+        "constructId": "NetfluxMovieDnsArnParam",
+        "name": "/dev/netflux/movie-service/config/discovery-service-arn"
+      },
+      "discoveryIdParameter": {
+        "constructId": "NetfluxMovieDnsIdParam",
+        "name": "/dev/netflux/movie-service/config/discovery-service-id"
+      },
+      "logsConstructId": "NetfluxMovieLogs",
+      "logGroupName": "NetfluxDevMovieLogs",
+      "logStreamPrefix": "movie-service",
+      "initContainerConstructId": "NetfluxMovieInit",
+      "agentContainerConstructId": "NetfluxMovieAgent",
+      "agentLogsConstructId": "NetfluxMovieAgentLogs",
+      "agentLogGroupName": "NetfluxDevMovieAgentLogs",
+      "agentLogStreamPrefix": "cloudwatch-agent",
+      "dashboardConstructId": "NetfluxMovieDashboard",
+      "dashboardName": "NetfluxDevMovieDashboard",
+      "executionRoleConstructId": "NetfluxMovieExecRole",
+      "executionRoleName": "NetfluxDevMovieExecRole",
+      "taskRoleConstructId": "NetfluxMovieTaskRole",
+      "taskRoleName": "NetfluxDevMovieTaskRole",
+      "releaseRoleConstructId": "NetfluxMovieRelease",
+      "releaseRoleName": "NetfluxDevMovieRelease",
+      "imageTagOutputId": "ImageTagParameter",
+      "repositoryUriOutputId": "RepositoryUri",
+      "secretImports": [
+        {
+          "constructId": "NetfluxMovieDbCredRef",
+          "arnParameter": "/dev/netflux/movie-service/config/db-secret-arn"
+        }
+      ],
+      "parameterImports": [],
+      "environmentSecrets": [
+        { "variable": "SPRING_DATASOURCE_URL", "secretImport": "NetfluxMovieDbCredRef", "field": "jdbcurl" },
+        { "variable": "SPRING_DATASOURCE_USERNAME", "secretImport": "NetfluxMovieDbCredRef", "field": "username" },
+        { "variable": "SPRING_DATASOURCE_PASSWORD", "secretImport": "NetfluxMovieDbCredRef", "field": "password" }
+      ],
+      "api": {
+        "integrationConstructId": "NetfluxMovieApiInt",
+        "importedDiscoveryConstructId": "NetfluxMovieDnsRef",
+        "protectedRoutes": [
+          { "constructId": "NetfluxMovieRoute", "path": "/api/movies/{proxy+}", "method": "ANY" }
+        ],
+        "publicIntegrationConstructId": null,
+        "publicRoutes": []
+      }
+    },
+    {
+      "name": "user-service",
+      "stackId": "UserDev",
+      "repositoryArn": "arn:aws:ecr:us-west-2:111122223333:repository/netflux/user-service",
+      "imageTagParameterId": "UserImageTag",
+      "imageTagNone": "none",
+      "conditionConstructId": "NetfluxUserNoImage",
+      "cpu": 512,
+      "memoryMiB": 1024,
+      "containerPort": 8080,
+      "stopTimeoutSeconds": 30,
+      "callers": ["recommendation-service"],
+      "health": {
+        "path": "/health",
+        "intervalSeconds": 30,
+        "timeoutSeconds": 5,
+        "retries": 3,
+        "startPeriodSeconds": 90
+      },
+      "scaling": {
+        "minCapacity": 1,
+        "maxCapacity": 2,
+        "cpuTargetPercent": 70,
+        "policyConstructId": "NetfluxUserCpuScaling"
+      },
+      "dnsTtlSeconds": 10,
+      "securityGroupConstructId": "NetfluxUserSg",
+      "securityGroupName": "NetfluxDevUserSg",
+      "securityGroupIdParameter": {
+        "constructId": "NetfluxUserSgIdParam",
+        "name": "/dev/netflux/user-service/config/security-group-id"
+      },
+      "importedSecurityGroupConstructId": "NetfluxUserSgRef",
+      "importedVpcConstructId": "NetfluxUserVpcRef",
+      "importedClusterConstructId": "NetfluxUserClusterRef",
+      "importedNamespaceConstructId": "NetfluxUserNamespaceRef",
+      "importedRepositoryConstructId": "NetfluxUserRepoRef",
+      "importedSubnetConstructIds": ["NetfluxUserSubnetARef", "NetfluxUserSubnetBRef"],
+      "taskConstructId": "NetfluxUserTask",
+      "taskFamily": "NetfluxDevUserTask",
+      "containerConstructId": "NetfluxUserContainer",
+      "containerName": "user-service",
+      "serviceConstructId": "NetfluxUserSvc",
+      "serviceName": "NetfluxDevUserSvc",
+      "discoveryConstructId": "NetfluxUserDns",
+      "discoveryArnParameter": {
+        "constructId": "NetfluxUserDnsArnParam",
+        "name": "/dev/netflux/user-service/config/discovery-service-arn"
+      },
+      "discoveryIdParameter": {
+        "constructId": "NetfluxUserDnsIdParam",
+        "name": "/dev/netflux/user-service/config/discovery-service-id"
+      },
+      "logsConstructId": "NetfluxUserLogs",
+      "logGroupName": "NetfluxDevUserLogs",
+      "logStreamPrefix": "user-service",
+      "initContainerConstructId": "NetfluxUserInit",
+      "agentContainerConstructId": "NetfluxUserAgent",
+      "agentLogsConstructId": "NetfluxUserAgentLogs",
+      "agentLogGroupName": "NetfluxDevUserAgentLogs",
+      "agentLogStreamPrefix": "cloudwatch-agent",
+      "dashboardConstructId": "NetfluxUserDashboard",
+      "dashboardName": "NetfluxDevUserDashboard",
+      "executionRoleConstructId": "NetfluxUserExecRole",
+      "executionRoleName": "NetfluxDevUserExecRole",
+      "taskRoleConstructId": "NetfluxUserTaskRole",
+      "taskRoleName": "NetfluxDevUserTaskRole",
+      "releaseRoleConstructId": "NetfluxUserRelease",
+      "releaseRoleName": "NetfluxDevUserRelease",
+      "imageTagOutputId": "ImageTagParameter",
+      "repositoryUriOutputId": "RepositoryUri",
+      "secretImports": [
+        {
+          "constructId": "NetfluxUserDbCredRef",
+          "arnParameter": "/dev/netflux/user-service/config/db-secret-arn"
+        },
+        {
+          "constructId": "NetfluxSigningKeyRef",
+          "arnParameter": "/dev/netflux/auth/config/signing-key-secret-arn"
+        }
+      ],
+      "parameterImports": [
+        { "constructId": "NetfluxJwtIssuerRef", "name": "/dev/netflux/auth/config/jwt-issuer" },
+        { "constructId": "NetfluxJwtAudienceRef", "name": "/dev/netflux/auth/config/jwt-audience" }
+      ],
+      "environmentSecrets": [
+        { "variable": "SPRING_DATASOURCE_URL", "secretImport": "NetfluxUserDbCredRef", "field": "jdbcurl" },
+        { "variable": "SPRING_DATASOURCE_USERNAME", "secretImport": "NetfluxUserDbCredRef", "field": "username" },
+        { "variable": "SPRING_DATASOURCE_PASSWORD", "secretImport": "NetfluxUserDbCredRef", "field": "password" },
+        { "variable": "RSA_PRIVATE-KEY", "secretImport": "NetfluxSigningKeyRef", "field": "private_key" },
+        { "variable": "RSA_KEY-ID", "secretImport": "NetfluxSigningKeyRef", "field": "kid" },
+        { "variable": "APP_JWT_ISSUER", "parameterImport": "NetfluxJwtIssuerRef" },
+        { "variable": "APP_JWT_AUDIENCE", "parameterImport": "NetfluxJwtAudienceRef" }
+      ],
+      "api": {
+        "integrationConstructId": "NetfluxUserApiInt",
+        "importedDiscoveryConstructId": "NetfluxUserDnsRef",
+        "protectedRoutes": [
+          { "constructId": "NetfluxUserRoute", "path": "/api/users/{proxy+}", "method": "ANY" }
+        ],
+        "publicIntegrationConstructId": "NetfluxUserPublicApiInt",
+        "publicRoutes": [
+          { "constructId": "NetfluxUserLoginRoute", "path": "/api/users/login", "method": "POST" },
+          { "constructId": "NetfluxUserRegisterRoute", "path": "/api/users/register", "method": "POST" }
+        ]
+      }
+    },
+    {
+      "name": "recommendation-service",
+      "stackId": "RecommendationDev",
+      "repositoryArn": "arn:aws:ecr:us-west-2:111122223333:repository/netflux/recommendation-service",
+      "imageTagParameterId": "RecommendationImageTag",
+      "imageTagNone": "none",
+      "conditionConstructId": "NetfluxRecommendationNoImage",
+      "cpu": 512,
+      "memoryMiB": 1024,
+      "containerPort": 8080,
+      "stopTimeoutSeconds": 30,
+      "callers": [],
+      "health": {
+        "path": "/health",
+        "intervalSeconds": 30,
+        "timeoutSeconds": 5,
+        "retries": 3,
+        "startPeriodSeconds": 90
+      },
+      "scaling": {
+        "minCapacity": 1,
+        "maxCapacity": 2,
+        "cpuTargetPercent": 70,
+        "policyConstructId": "NetfluxRecommendationCpuScaling"
+      },
+      "dnsTtlSeconds": 10,
+      "securityGroupConstructId": "NetfluxRecommendationSg",
+      "securityGroupName": "NetfluxDevRecommendationSg",
+      "securityGroupIdParameter": {
+        "constructId": "NetfluxRecommendationSgIdParam",
+        "name": "/dev/netflux/recommendation-service/config/security-group-id"
+      },
+      "importedSecurityGroupConstructId": "NetfluxRecommendationSgRef",
+      "importedVpcConstructId": "NetfluxRecommendationVpcRef",
+      "importedClusterConstructId": "NetfluxRecommendationClusterRef",
+      "importedNamespaceConstructId": "NetfluxRecommendationNamespaceRef",
+      "importedRepositoryConstructId": "NetfluxRecommendationRepoRef",
+      "importedSubnetConstructIds": ["NetfluxRecommendationSubnetARef", "NetfluxRecommendationSubnetBRef"],
+      "taskConstructId": "NetfluxRecommendationTask",
+      "taskFamily": "NetfluxDevRecommendationTask",
+      "containerConstructId": "NetfluxRecommendationContainer",
+      "containerName": "recommendation-service",
+      "serviceConstructId": "NetfluxRecommendationSvc",
+      "serviceName": "NetfluxDevRecommendationSvc",
+      "discoveryConstructId": "NetfluxRecommendationDns",
+      "discoveryArnParameter": {
+        "constructId": "NetfluxRecommendationDnsArnParam",
+        "name": "/dev/netflux/recommendation-service/config/discovery-service-arn"
+      },
+      "discoveryIdParameter": {
+        "constructId": "NetfluxRecommendationDnsIdParam",
+        "name": "/dev/netflux/recommendation-service/config/discovery-service-id"
+      },
+      "logsConstructId": "NetfluxRecommendationLogs",
+      "logGroupName": "NetfluxDevRecommendationLogs",
+      "logStreamPrefix": "recommendation-service",
+      "initContainerConstructId": "NetfluxRecommendationInit",
+      "agentContainerConstructId": "NetfluxRecommendationAgent",
+      "agentLogsConstructId": "NetfluxRecommendationAgentLogs",
+      "agentLogGroupName": "NetfluxDevRecommendationAgentLogs",
+      "agentLogStreamPrefix": "cloudwatch-agent",
+      "dashboardConstructId": "NetfluxRecommendationDashboard",
+      "dashboardName": "NetfluxDevRecommendationDashboard",
+      "executionRoleConstructId": "NetfluxRecommendationExecRole",
+      "executionRoleName": "NetfluxDevRecommendationExecRole",
+      "taskRoleConstructId": "NetfluxRecommendationTaskRole",
+      "taskRoleName": "NetfluxDevRecommendationTaskRole",
+      "releaseRoleConstructId": "NetfluxRecommendationRelease",
+      "releaseRoleName": "NetfluxDevRecommendationRelease",
+      "imageTagOutputId": "ImageTagParameter",
+      "repositoryUriOutputId": "RepositoryUri",
+      "secretImports": [],
+      "parameterImports": [
+        { "constructId": "NetfluxUserUrlRef", "name": "/dev/netflux/user-service/config/base-url" },
+        { "constructId": "NetfluxMovieUrlRef", "name": "/dev/netflux/movie-service/config/base-url" }
+      ],
+      "environmentSecrets": [
+        { "variable": "APP_USER-SERVICE_BASE-URL", "parameterImport": "NetfluxUserUrlRef" },
+        { "variable": "APP_MOVIE-SERVICE_BASE-URL", "parameterImport": "NetfluxMovieUrlRef" }
+      ],
+      "api": {
+        "integrationConstructId": "NetfluxRecommendationApiInt",
+        "importedDiscoveryConstructId": "NetfluxRecommendationDnsRef",
+        "protectedRoutes": [
+          { "constructId": "NetfluxRecommendationRoute", "path": "/api/recommendations/{proxy+}", "method": "ANY" }
+        ],
+        "publicIntegrationConstructId": null,
+        "publicRoutes": []
+      }
+    }
+  ]
+}

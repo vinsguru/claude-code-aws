@@ -1,0 +1,22 @@
+# Build output
+target/
+cdk.out/
+node_modules/
+dist/
+build/
+
+# IDE and editor files
+.idea/
+*.iml
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Local environment and personal Claude settings
+.env
+.claude/settings.local.json

@@ -1,0 +1,68 @@
+# Infra deploy. A push to main deploys dev, with the shared stacks first.
+# A manual run deploys the environment it names.
+
+name: Infra Deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "environments/**"
+      - "pom.xml"
+      - "cdk.json"
+      - ".github/workflows/infra-*.yml"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to deploy
+        type: choice
+        options: [dev]
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy-dev:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.environment == 'dev')
+    runs-on: ubuntu-latest
+    environment: dev
+    concurrency:
+      group: infra-deploy-dev
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      # NodejsFunction bundles the custom resource Lambdas locally with esbuild.
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: src/main/lambda/package-lock.json
+
+      - name: Install Lambda dependencies and esbuild
+        run: |
+          npm ci --prefix src/main/lambda
+          npm install --global esbuild@0.28.2
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::111122223333:role/NetfluxInfraDeploy
+          aws-region: us-west-2
+
+      - name: Deploy shared stacks
+        run: npx --yes aws-cdk@2.1140.0 deploy --all -c env=shared --require-approval never
+
+      - name: Deploy dev stacks
+        run: npx --yes aws-cdk@2.1140.0 deploy --all -c env=dev --require-approval never

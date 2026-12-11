@@ -1,0 +1,13 @@
+{
+  "env": {
+    "AWS_PROFILE": "claude-code"
+  },
+  "permissions": {
+    "deny": [
+      "Bash(aws *--profile*)"
+    ]
+  },
+  "enabledPlugins": {
+    "aws-core@claude-plugins-official": true
+  }
+}
